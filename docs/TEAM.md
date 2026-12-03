@@ -240,6 +240,7 @@ export async function loadEvidence(topic: string): Promise<Evidence[]>;  // live
 2. **接口变更先找我**：`types.ts` 和 2.2 节的签名由我维护，改之前群里确认。
 3. **小步提交**：一次 commit 一件事，message 写清「改了什么 + 为什么」。
 4. **不编事实**：规则库每条要有 `source`；没把握就标 low confidence + 需人工确认。评审看得懂「诚实」。
+5. **git 约定见 `docs/GIT.md`**：不直接往 main commit，各走各的分支；`types.ts` 改动先确认。
 5. **密钥不进前端**：Access Secret 只在 `server/.env`（.gitignore）。构建产物 grep 必须为空。
 6. **降级优先**：接口失败、额度耗尽、空数据，都要有兜底 UI。这是提交硬性检查项。
 
