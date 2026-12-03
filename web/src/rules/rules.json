@@ -1,0 +1,163 @@
+[
+  {
+    "id": "incoterm.fob.boundary",
+    "category": "incoterm",
+    "title": "FOB 的风险与费用分界点在装船",
+    "statement": "FOB 条件下，卖方负责将货物运至指定装运港并装上买方指定的船只；货物装上船之后的风险与主运费由买方承担。因此 FOB 报价中不应包含海运费与海运保险。",
+    "appliesTo": { "incoterm": ["FOB"] },
+    "source": { "name": "Incoterms 2020（国际商会）", "effectiveFrom": "2020-01-01", "retrievedAt": "2026-11-30" },
+    "confidence": "high",
+    "requiresConfirmation": false
+  },
+  {
+    "id": "incoterm.cif.insurance",
+    "category": "incoterm",
+    "title": "CIF 下卖方须投保，惯例保额为合同价的 110%",
+    "statement": "CIF 条件下卖方须自费办理货物运输保险，行业惯例按合同金额的 110% 投保，险别通常为最低承保范围。若买方要求更高保额或更宽险别，应在报价中单独计入。",
+    "appliesTo": { "incoterm": ["CIF"] },
+    "source": { "name": "Incoterms 2020（国际商会）", "effectiveFrom": "2020-01-01", "retrievedAt": "2026-11-30" },
+    "confidence": "medium",
+    "requiresConfirmation": true,
+    "askWho": "货代（确认险别与费率）"
+  },
+  {
+    "id": "incoterm.exw.export-clearance",
+    "category": "incoterm",
+    "title": "EXW 下出口报关责任在买方",
+    "statement": "EXW 条件下卖方仅在自己的场所备妥货物，出口清关手续与费用由买方承担。若实际由卖方代办出口报关，则该部分成本必须从 EXW 口径中剥离或说明。",
+    "appliesTo": { "incoterm": ["EXW"] },
+    "source": { "name": "Incoterms 2020（国际商会）", "effectiveFrom": "2020-01-01", "retrievedAt": "2026-11-30" },
+    "confidence": "high",
+    "requiresConfirmation": false
+  },
+  {
+    "id": "tax.vat.strip",
+    "category": "tax",
+    "title": "含税价换不含税价按 ÷(1+税率) 折算",
+    "statement": "增值税为价外税。已知含税单价时，不含税单价 = 含税单价 ÷ (1 + 适用税率)。注意不是乘以 (1 − 税率)，两种算法结果不同，后者会低估成本。",
+    "appliesTo": { "always": true },
+    "source": { "name": "增值税价税分离原理（算术恒等）", "effectiveFrom": "", "retrievedAt": "2026-11-30" },
+    "confidence": "high",
+    "requiresConfirmation": false
+  },
+  {
+    "id": "tax.export-rebate.condition",
+    "category": "tax",
+    "title": "出口退税以合规出口方式与齐全单证为前提",
+    "statement": "能否取得出口退税，取决于出口方式（是否自营出口/一般贸易）、是否为可退税商品、以及报关单、增值税专用发票、收汇等单证是否齐全。任一环节不符，退税可能无法取得或需转出。因此报价中若已按「退税后成本」计价，必须先确认退税可实现。",
+    "appliesTo": { "always": true },
+    "source": { "name": "出口退税管理规定（国家税务总局）", "effectiveFrom": "", "retrievedAt": "2026-11-30" },
+    "confidence": "medium",
+    "requiresConfirmation": true,
+    "askWho": "报关行 / 税务顾问"
+  },
+  {
+    "id": "tax.export-rebate.rate",
+    "category": "tax",
+    "title": "退税率按商品 HS 编码适用，须查当期目录",
+    "statement": "不同商品的出口退税率不同，且会随政策调整。本规则库不内置具体退税率数值，请按商品 HS 编码查询当前有效的退税率目录后再计入报价。",
+    "appliesTo": { "always": true },
+    "source": { "name": "待核实：需查当期出口退税率目录", "effectiveFrom": "", "retrievedAt": "2026-11-30" },
+    "confidence": "low",
+    "requiresConfirmation": true,
+    "askWho": "报关行 / 税务顾问"
+  },
+  {
+    "id": "cert.ce.holder",
+    "category": "certification",
+    "title": "CE 证书与测试报告的主体应为实际制造商",
+    "statement": "贸易商持有的 CE 证书若主体不是实际生产工厂，在清关与客户审核时可能不被接受。接单前应取得工厂的证书原件与测试报告，并核对证书上的制造商名称、型号范围与有效期。",
+    "appliesTo": { "productKeyword": ["LED", "灯", "light", "lamp", "panel"] },
+    "source": { "name": "待核实：需核对现行欧盟指令与证书原件", "effectiveFrom": "", "retrievedAt": "2026-11-30" },
+    "confidence": "medium",
+    "requiresConfirmation": true,
+    "askWho": "工厂 / 第三方检测机构"
+  },
+  {
+    "id": "cert.ce.scope",
+    "category": "certification",
+    "title": "灯具类进入欧盟的 CE 适用性需按现行指令确认",
+    "statement": "灯具产品进入欧盟市场通常涉及低电压指令、EMC 指令、RoHS 等多项要求的组合，具体适用标准版本与豁免情形需按产品类型核实。本规则库不给出适用性结论。",
+    "appliesTo": { "country": ["EU", "DE", "NL", "FR", "IT", "ES", "PL"], "productKeyword": ["灯", "light", "lamp"] },
+    "source": { "name": "欧盟指令 LVD 2014/35/EU、EMC 2014/30/EU、RoHS 2011/65/EU（协调标准版本仍需按产品核实）", "effectiveFrom": "2016-04-20", "retrievedAt": "2026-12-03" },
+    "confidence": "medium",
+    "requiresConfirmation": true,
+    "askWho": "第三方检测机构"
+  },
+  {
+    "id": "cert.saber.sa",
+    "category": "certification",
+    "title": "沙特市场准入涉及 SASO/SABER 合规体系",
+    "statement": "出口沙特的产品通常需通过 SASO 认可的产品认证并在 SABER 平台完成符合性证书（PC/SC）流程，具体适用产品范围与证书要求会更新。本规则库不评判该产品是否落入强制范围。",
+    "appliesTo": { "country": ["SA", "AE", "GCC"] },
+    "source": { "name": "沙特 SASO 技术法规 + SABER 平台符合性证书（PC/SC）流程；强制产品清单按其现行技术法规核实", "effectiveFrom": "", "retrievedAt": "2026-12-03" },
+    "confidence": "medium",
+    "requiresConfirmation": true,
+    "askWho": "认证代理 / 目的国进口商"
+  },
+  {
+    "id": "origin.co.general",
+    "category": "origin",
+    "title": "一般原产地证（CO）的签发机构",
+    "statement": "一般原产地证通常由贸促会（CCPIT）或海关签发，需提交发票、装箱单等资料。证书类型与所需材料以签发机构当期要求为准。",
+    "appliesTo": { "always": true },
+    "source": { "name": "待核实：贸促会/海关当期要求", "effectiveFrom": "", "retrievedAt": "2026-11-30" },
+    "confidence": "medium",
+    "requiresConfirmation": true,
+    "askWho": "贸促会 / 报关行"
+  },
+  {
+    "id": "origin.preferential",
+    "category": "origin",
+    "title": "优惠原产地证取决于目的国与适用协定",
+    "statement": "客户所称「原产地证」可能指一般原产地证，也可能指用于关税优惠的协定项下证书。两者用途与签发要求完全不同，必须先确认目的国、商品 HS 编码与适用协定，再确定办哪种证书。",
+    "appliesTo": { "always": true },
+    "source": { "name": "待核实：需确认目的国适用的自贸协定", "effectiveFrom": "", "retrievedAt": "2026-11-30" },
+    "confidence": "low",
+    "requiresConfirmation": true,
+    "askWho": "报关行 / 贸促会"
+  },
+  {
+    "id": "fx.long-leadtime-buffer",
+    "category": "fx",
+    "title": "跨月交期的报价须内置汇率安全垫",
+    "statement": "从报价到收款若跨越数月，人民币兑美元波动可能吞掉全部毛利。报价应按不利方向折算（例如按中间价上浮一定比例作为折算汇率），并在合同中约定汇率调整或锁汇安排。",
+    "appliesTo": { "always": true },
+    "source": { "name": "外贸报价实务惯例", "effectiveFrom": "", "retrievedAt": "2026-11-30" },
+    "confidence": "high",
+    "requiresConfirmation": false
+  },
+  {
+    "id": "commercial.tt-balance",
+    "category": "commercial",
+    "title": "TT 前付比例之外的余款条件必须写明",
+    "statement": "客户仅说明「30% TT」时，余款 70% 的支付时点是关键风险点（发货前 / 见提单副本 / 到港后）。不同时点对应的资金占用与收汇风险差别很大，未明确前不应视为订单条件已确定。",
+    "appliesTo": { "always": true },
+    "source": { "name": "外贸结算实务惯例", "effectiveFrom": "", "retrievedAt": "2026-11-30" },
+    "confidence": "high",
+    "requiresConfirmation": true,
+    "askWho": "客户"
+  },
+  {
+    "id": "commercial.packing-unstated",
+    "category": "commercial",
+    "title": "包装与唛头未说明会影响运费与破损责任",
+    "statement": "包装方式（内箱/外箱材质、堆码层数）与唛头要求未确认时，柜型与装载量无法准确估算，运费与破损责任划分也缺少依据。报价前应补齐。",
+    "appliesTo": { "always": true },
+    "source": { "name": "外贸实务惯例", "effectiveFrom": "", "retrievedAt": "2026-11-30" },
+    "confidence": "high",
+    "requiresConfirmation": true,
+    "askWho": "客户 / 货代"
+  },
+  {
+    "id": "commercial.moq-tier",
+    "category": "commercial",
+    "title": "报价基于工厂阶梯量，实际数量低于阶梯须复核",
+    "statement": "工厂给的单价通常绑定一个数量区间。若客户最终下单量低于该区间，工厂单价会上浮，而报价单上的价格不会自动跟着变，差额由贸易商承担。",
+    "appliesTo": { "always": true },
+    "source": { "name": "工厂报价惯例", "effectiveFrom": "", "retrievedAt": "2026-11-30" },
+    "confidence": "high",
+    "requiresConfirmation": true,
+    "askWho": "工厂"
+  }
+]
