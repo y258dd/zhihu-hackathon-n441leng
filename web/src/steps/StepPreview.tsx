@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { draftReplyWithOptions } from "../core/draft";
+import { exportWord } from "../core/export";
 import { polishDraft, type PolishedDraft } from "../core/polish";
 import { buildQuoteSheet } from "../core/quote";
 import { checkRisks } from "../core/rules";
@@ -38,6 +39,7 @@ export function StepPreview({
   const [polish, setPolish] = useState<PolishedDraft | null>(null);
   const [polishing, setPolishing] = useState(false);
   const [polishError, setPolishError] = useState("");
+  const sheetRef = useRef<HTMLElement>(null);
   const rate = Number(conditions.fxRate);
   const qtyItem = inquiry?.fields.qty;
   const qty = qtyItem?.value ?? 0;
@@ -140,6 +142,7 @@ export function StepPreview({
     .toISOString()
     .slice(0, 10)
     .replace(/-/g, "")}-${(inquiry.id ?? "0000").slice(-4).toUpperCase()}`;
+  const validUntil = new Date(Date.now() + 7 * 864e5).toLocaleDateString("en-GB");
   const incoterm = inquiry.fields.incoterm?.value ?? "待确认";
   const port = inquiry.fields.port?.value ?? "";
 
@@ -171,6 +174,15 @@ export function StepPreview({
         <button className="btn" type="button" onClick={() => window.print()}>
           打印 / 存为 PDF
         </button>
+        <button
+          className="btn"
+          type="button"
+          onClick={() => {
+            if (sheetRef.current) exportWord(sheetRef.current, quoteNo);
+          }}
+        >
+          导出 Word
+        </button>
         {draft && (
           <button className="btn" type="button" onClick={copyDraft}>
             {copied ? "已复制 ✓" : "复制回复草稿"}
@@ -178,7 +190,7 @@ export function StepPreview({
         )}
       </div>
 
-      <article className="sheet">
+      <article className="sheet" ref={sheetRef}>
         <header className="sheet-head">
           <div>
             <div className="sheet-title">
@@ -199,8 +211,32 @@ export function StepPreview({
               <dt>Currency</dt>
               <dd>USD</dd>
             </div>
+            <div>
+              <dt>Valid until</dt>
+              <dd>{validUntil}</dd>
+            </div>
+            <div>
+              <dt>Trade Term</dt>
+              <dd>
+                {incoterm === "待确认" ? "To be confirmed" : incoterm}
+                {port ? ` ${port}` : ""}
+              </dd>
+            </div>
           </dl>
         </header>
+
+        <div className="sheet-parties">
+          <div>
+            <span>Seller</span>
+            <strong>CrossTrade Trading Co., Ltd</strong>
+            <small>Shenzhen, Guangdong Province, China · sales@crosstrade.example</small>
+          </div>
+          <div>
+            <span>Buyer</span>
+            <strong>To be confirmed</strong>
+            <small>Company name and address as per the inquiry.</small>
+          </div>
+        </div>
 
         <table className="lines">
           <thead>
@@ -225,37 +261,6 @@ export function StepPreview({
               <td className="num">USD {money(sheet.suggestedPriceUsd.value)}</td>
               <td className="num">USD {money(sheet.totalAmountUsd.value)}</td>
             </tr>
-          </tbody>
-        </table>
-
-        <h3>
-          换算过程 <small>每个数字都能点开看依据</small>
-        </h3>
-        <table className="calc">
-          <thead>
-            <tr>
-              <th>步骤</th>
-              <th>公式</th>
-              <th className="num">结果</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sheet.lines.map((line) => (
-              <tr key={line.step}>
-                <td>{line.label}</td>
-                <td>
-                  <code>{line.formula}</code>
-                </td>
-                <td className="num">
-                  <Value
-                    label={line.label}
-                    item={line.traced}
-                    inspect={onInspect}
-                    display={`${line.unit} ${money(line.value)}`}
-                  />
-                </td>
-              </tr>
-            ))}
           </tbody>
         </table>
 
