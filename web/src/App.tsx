@@ -1,15 +1,21 @@
 import { useState } from "react";
-import type { CompanyRules, FactoryQuote, Inquiry } from "./core/types";
+import type { CompanyRules, FactoryQuote, Inquiry, Rule } from "./core/types";
 import { DEMO_COMPANY_RULES, DEMO_FX_RATE } from "./data/samples";
 import { StepConditions, type Conditions } from "./steps/StepConditions";
 import { StepFactory } from "./steps/StepFactory";
 import { StepInquiry } from "./steps/StepInquiry";
 import { StepPreview } from "./steps/StepPreview";
-import { parseRules, Settings } from "./ui/Settings";
+import {
+  DEFAULT_RISK_RULES,
+  parseRiskRules,
+  parseRules,
+  Settings,
+} from "./ui/Settings";
 import { Stepper, type Step } from "./ui/Stepper";
 import { TracePanel, type Selection } from "./ui/Trace";
 
 const STORAGE_KEY = "crosscraft.companyRules.v1";
+const RISK_KEY = "crosscraft.riskRules.v1";
 
 function loadCompanyRules(): CompanyRules {
   try {
@@ -18,6 +24,21 @@ function loadCompanyRules(): CompanyRules {
     return parseRules(JSON.parse(raw)) ?? DEMO_COMPANY_RULES;
   } catch {
     return DEMO_COMPANY_RULES;
+  }
+}
+
+function loadRiskState(): { rules: Rule[]; disabled: string[] } {
+  try {
+    const raw = window.localStorage.getItem(RISK_KEY);
+    if (!raw) return { rules: DEFAULT_RISK_RULES, disabled: [] };
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const rules = parseRiskRules(parsed.rules) ?? DEFAULT_RISK_RULES;
+    const disabled = Array.isArray(parsed.disabled)
+      ? parsed.disabled.filter((item): item is string => typeof item === "string")
+      : [];
+    return { rules, disabled };
+  } catch {
+    return { rules: DEFAULT_RISK_RULES, disabled: [] };
   }
 }
 
@@ -37,12 +58,22 @@ export default function App() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [error, setError] = useState("");
   const [companyRules, setCompanyRules] = useState<CompanyRules>(loadCompanyRules);
+  const [riskState, setRiskState] = useState(loadRiskState);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  function saveRules(next: CompanyRules) {
-    setCompanyRules(next);
+  function saveSettings(
+    company: CompanyRules,
+    riskRules: Rule[],
+    disabled: string[],
+  ) {
+    setCompanyRules(company);
+    setRiskState({ rules: riskRules, disabled });
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(company));
+      window.localStorage.setItem(
+        RISK_KEY,
+        JSON.stringify({ rules: riskRules, disabled }),
+      );
     } catch {
       // 浏览器不让存就只在本次会话生效
     }
@@ -65,6 +96,10 @@ export default function App() {
     setFactoryNotice(notice);
     setError("");
   }
+
+  const activeRiskRules = riskState.rules.filter(
+    (rule) => !riskState.disabled.includes(rule.id),
+  );
 
   const done: Record<Step, boolean> = {
     1: Boolean(inquiry),
@@ -147,6 +182,7 @@ export default function App() {
             inquiry={inquiry}
             quote={factory}
             rules={companyRules}
+            rulebook={activeRiskRules}
             conditions={conditions}
             onJump={go}
             onInspect={setSelection}
@@ -166,8 +202,10 @@ export default function App() {
 
       <Settings
         open={settingsOpen}
-        rules={companyRules}
-        onSave={saveRules}
+        company={companyRules}
+        riskRules={riskState.rules}
+        disabled={riskState.disabled}
+        onSave={saveSettings}
         onClose={() => setSettingsOpen(false)}
       />
     </div>

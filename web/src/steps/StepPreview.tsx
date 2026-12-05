@@ -9,18 +9,16 @@ import {
   type Inquiry,
   type Rule,
 } from "../core/types";
-import library from "../rules/rules.json";
 import { Audit } from "../ui/Audit";
 import { money, Scenario } from "../ui/Scenario";
 import { Value, type Inspect } from "../ui/Trace";
 import type { Step } from "../ui/Stepper";
 
-const rulebook = library as Rule[];
-
 export function StepPreview({
   inquiry,
   quote,
   rules,
+  rulebook,
   conditions,
   onJump,
   onInspect,
@@ -28,6 +26,7 @@ export function StepPreview({
   inquiry: Inquiry | null;
   quote: FactoryQuote | null;
   rules: CompanyRules;
+  rulebook: Rule[];
   conditions: { fxRate: string; variant: "hk" | "sz" };
   onJump: (step: Step) => void;
   onInspect: Inspect;
