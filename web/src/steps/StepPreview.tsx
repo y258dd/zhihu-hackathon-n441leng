@@ -67,7 +67,7 @@ export function StepPreview({
 
   const report = useMemo(
     () => (inquiry ? checkRisks(inquiry, rulebook) : null),
-    [inquiry],
+    [inquiry, rulebook],
   );
   const draft = useMemo(
     () =>
@@ -182,21 +182,21 @@ export function StepPreview({
         <header className="sheet-head">
           <div>
             <div className="sheet-title">
-              报价单 <small>QUOTATION</small>
+              QUOTATION <small>跨制通 · CrossTrade</small>
             </div>
-            <div className="sheet-sub">跨制通 · 含税出厂价换成买家能直接用的美元报价</div>
+            <div className="sheet-sub">Export quotation · prices in USD</div>
           </div>
           <dl>
             <div>
-              <dt>单号</dt>
+              <dt>Quote No.</dt>
               <dd>{quoteNo}</dd>
             </div>
             <div>
-              <dt>日期</dt>
-              <dd>{new Date().toLocaleDateString("zh-CN")}</dd>
+              <dt>Date</dt>
+              <dd>{new Date().toLocaleDateString("en-GB")}</dd>
             </div>
             <div>
-              <dt>币种</dt>
+              <dt>Currency</dt>
               <dd>USD</dd>
             </div>
           </dl>
@@ -205,23 +205,23 @@ export function StepPreview({
         <table className="lines">
           <thead>
             <tr>
-              <th>产品 / 规格</th>
-              <th>数量</th>
-              <th className="num">含税出厂价</th>
-              <th className="num">建议单价</th>
-              <th className="num">整单金额</th>
+              <th>Product &amp; Specifications</th>
+              <th>Qty</th>
+              <th className="num">Unit Price (USD)</th>
+              <th className="num">Amount (USD)</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>
-                <strong>{inquiry.fields.product?.value ?? "未命名产品"}</strong>
+                <strong>
+                  {inquiry.fields.product?.value ?? "Item to be confirmed"}
+                </strong>
                 {inquiry.fields.spec?.value?.length ? (
                   <small>{inquiry.fields.spec.value.join(" / ")}</small>
                 ) : null}
               </td>
-              <td>{qty.toLocaleString()} 件</td>
-              <td className="num">CNY {money(quote.unitPriceInclVat.value)}</td>
+              <td>{qty.toLocaleString()} pcs</td>
               <td className="num">USD {money(sheet.suggestedPriceUsd.value)}</td>
               <td className="num">USD {money(sheet.totalAmountUsd.value)}</td>
             </tr>
@@ -231,6 +231,74 @@ export function StepPreview({
         <h3>
           换算过程 <small>每个数字都能点开看依据</small>
         </h3>
+        <table className="calc">
+          <thead>
+            <tr>
+              <th>步骤</th>
+              <th>公式</th>
+              <th className="num">结果</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sheet.lines.map((line) => (
+              <tr key={line.step}>
+                <td>{line.label}</td>
+                <td>
+                  <code>{line.formula}</code>
+                </td>
+                <td className="num">
+                  <Value
+                    label={line.label}
+                    item={line.traced}
+                    inspect={onInspect}
+                    display={`${line.unit} ${money(line.value)}`}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <dl className="terms">
+          <div>
+            <dt>Trade Term</dt>
+            <dd>
+              {incoterm === "待确认" ? "To be confirmed" : incoterm}
+              {port ? ` ${port}` : ""}
+            </dd>
+          </div>
+          <div>
+            <dt>Delivery</dt>
+            <dd>{inquiry.fields.deadline?.value ?? "To be confirmed"}</dd>
+          </div>
+          <div>
+            <dt>Payment</dt>
+            <dd>{inquiry.fields.payment?.value ?? "To be confirmed"}</dd>
+          </div>
+        </dl>
+
+        <p className="sheet-foot">
+          This quotation is for reference only. Prices are subject to written
+          confirmation on order.
+        </p>
+      </article>
+
+      <section className="cost-sheet no-print">
+        <h3>
+          内部核算 <small>含税出厂价换算成美元报价，每一步都能点开看依据</small>
+        </h3>
+        <div className="cost-head">
+          <span>
+            含税出厂价 <b>CNY {money(quote.unitPriceInclVat.value)}</b> / 件
+          </span>
+          <span>
+            增值税率 <b>{(quote.vatRate.value * 100).toFixed(0)}%</b>
+          </span>
+          <span>
+            毛利率口径 <b>{sheet.margin.basis}</b> · 实际{" "}
+            {(sheet.margin.actual.value * 100).toFixed(2)}%
+          </span>
+        </div>
         <table className="calc">
           <thead>
             <tr>
@@ -269,36 +337,7 @@ export function StepPreview({
             <strong>{money(sheet.totalAmountUsd.value)}</strong>
           </div>
         </div>
-
-        <dl className="terms">
-          <div>
-            <dt>贸易术语</dt>
-            <dd>
-              {incoterm}
-              {port ? ` ${port}` : ""}
-            </dd>
-          </div>
-          <div>
-            <dt>交期</dt>
-            <dd>{inquiry.fields.deadline?.value ?? "待确认"}</dd>
-          </div>
-          <div>
-            <dt>付款</dt>
-            <dd>{inquiry.fields.payment?.value ?? "待确认"}</dd>
-          </div>
-          <div>
-            <dt>增值税率</dt>
-            <dd>{(quote.vatRate.value * 100).toFixed(0)}%</dd>
-          </div>
-          <div>
-            <dt>毛利率口径</dt>
-            <dd>
-              {sheet.margin.basis} · 实际{" "}
-              {(sheet.margin.actual.value * 100).toFixed(2)}%
-            </dd>
-          </div>
-        </dl>
-      </article>
+      </section>
 
       {report && (
         <section className="preview-extra no-print">
