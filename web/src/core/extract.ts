@@ -258,21 +258,75 @@ function modelOrigin(raw: string, id: string, field: Field, item: Record<string,
   return { kind: 'model', note: `模型补提取的${missingFields[field].label}需核对原文` };
 }
 
-function applyModel(raw: string, id: string, rules: InquiryFields, response: unknown): InquiryFields {
+const fold = (text: string) => text.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
+
+/** 规则值里包着一段噪音、模型给出更短的干净子串时，模型值才允许覆盖规则值。 */
+function cleanerThan(modelValue: FieldValue, ruleValue: FieldValue): boolean {
+  if (typeof modelValue !== 'string' || typeof ruleValue !== 'string') return false;
+  const model = fold(modelValue);
+  const rule = fold(ruleValue);
+  return model.length > 0 && model.length < rule.length && rule.includes(model);
+}
+
+interface ModelMerge {
+  fields: InquiryFields;
+  added: number;
+  replaced: number;
+  conflicts: Field[];
+}
+
+/**
+ * 模型优先 + 规则兜底：
+ * - 规则没有的字段，模型合法值直接补上（数组与数量、术语一律标待核对）；
+ * - 规则有值的字段，只有模型值能被验证成规则值的干净子串时才覆盖，否则保留规则值；
+ * - 两边都能定位但内容不一致，保留规则值并标为待人工核对，不自动覆盖。
+ */
+/** 按字段类型写入；Object.assign 避免各字段具体类型互相收窄。 */
+function setField(fields: InquiryFields, field: Field, item: Traced<FieldValue>): void {
+  Object.assign(fields, { [field]: item });
+}
+
+/**
+ * 模型优先 + 规则兜底：
+ * - 规则没有的字段，模型合法值直接补上（数组与数量、术语一律标待核对）；
+ * - 规则有值的字段，只有模型值能被验证成规则值的干净子串时才覆盖，否则保留规则值；
+ * - 两边都能定位但内容不一致，保留规则值并标为待人工核对，不自动覆盖。
+ */
+function applyModel(raw: string, id: string, rules: InquiryFields, response: unknown): ModelMerge {
   const payload: unknown = typeof response === 'string' ? JSON.parse(response) : response;
   if (!isRecord(payload) || !fieldNames.some((field) => payload[field] != null)) throw new Error('Empty model result');
   const fields = { ...rules };
+  let added = 0;
+  let replaced = 0;
+  const conflicts: Field[] = [];
   for (const field of fieldNames) {
     const item = payload[field];
     if (item == null) continue;
+    // 模型输出不合约（字段形状/类型错误）视为协议违约，整次降级回规则版。
+    // 规则兜底针对的是「合法但缺失」的字段，不是坏格式容错。
     if (!isRecord(item) || !validModelValue(field, item.value)) throw new Error('Invalid model field');
-    if (fields[field]) continue;
-    const origin = modelOrigin(raw, id, field, item, item.value);
-    // Rules declined these pricing inputs. A model suggestion still needs a person to confirm it.
-    const needsCheck = origin.kind !== 'source' || item.confidence !== 'high' || field === 'qty' || field === 'incoterm';
-    Object.assign(fields, { [field]: traced(item.value, origin, needsCheck ? 'low' : 'high', needsCheck) });
+    const value = item.value;
+    const origin = modelOrigin(raw, id, field, item, value);
+    const existing = fields[field];
+    if (!existing) {
+      const needsCheck = origin.kind !== 'source' || item.confidence !== 'high'
+        || field === 'qty' || field === 'incoterm' || field === 'spec' || field === 'compliance';
+      setField(fields, field, traced(value, origin, needsCheck ? 'low' : 'high', needsCheck));
+      added += 1;
+      continue;
+    }
+    if (origin.kind === 'source' && cleanerThan(value, existing.value)) {
+      setField(fields, field, traced(value, origin, 'high', false));
+      replaced += 1;
+      continue;
+    }
+    if (origin.kind === 'source' && typeof value === 'string' && typeof existing.value === 'string'
+      && fold(value) !== fold(existing.value)) {
+      setField(fields, field, { ...existing, needsHumanCheck: true });
+      conflicts.push(field);
+    }
   }
-  return fields;
+  return { fields, added, replaced, conflicts };
 }
 
 export async function extractInquiry(raw: string, kind: Channel): Promise<Inquiry> {
@@ -306,7 +360,16 @@ export async function extractInquiryWithStatus(
       model({ raw, kind, prompt: INQUIRY_EXTRACTION_PROMPT, schema: INQUIRY_EXTRACTION_SCHEMA, signal: controller.signal }),
       timeout,
     ]);
-    return { inquiry: makeInquiry(raw, id, applyModel(raw, id, fields, response)), status: 'model', notice: null };
+    const merged = applyModel(raw, id, fields, response);
+    const parts: string[] = [];
+    if (merged.added > 0) parts.push(`补充 ${merged.added} 个字段`);
+    if (merged.replaced > 0) parts.push(`清理 ${merged.replaced} 个字段`);
+    if (merged.conflicts.length > 0) parts.push(`${merged.conflicts.length} 个字段与规则版不一致，待人工核对`);
+    return {
+      inquiry: makeInquiry(raw, id, merged.fields),
+      status: 'model',
+      notice: parts.length > 0 ? `模型识别完成：${parts.join('，')}。` : '模型识别完成，与规则版结果一致。',
+    };
   } catch {
     return { inquiry: makeInquiry(raw, id, fields), status: 'fallback', notice: '模型暂不可用，已改用离线规则提取，请核对待确认的字段。' };
   } finally {
