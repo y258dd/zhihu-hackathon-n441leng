@@ -949,3 +949,12 @@ details button {
     padding: 0;
   }
 }
+
+.landed { margin: 20px 0; padding: 16px; border: 1px solid var(--line); background: var(--paper); }
+.landed summary { cursor: pointer; font-weight: 600; }
+.landed > summary { font-family: var(--serif); }
+.landed details { margin-top: 12px; }
+.landed p, .landed details, .landed small { font-size: 13px; }
+.landed p { color: var(--muted); line-height: 1.6; }
+.landed select, .landed input { min-width: 0; }
+.landed section { border-top: 1px solid var(--line); margin-top: 16px; }

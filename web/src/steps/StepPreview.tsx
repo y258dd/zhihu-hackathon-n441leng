@@ -1,3 +1,4 @@
+import { LandedCost } from "../ui/LandedCost";
 import { useMemo, useState } from "react";
 import { draftReplyWithOptions } from "../core/draft";
 import { buildQuoteSheet } from "../core/quote";
@@ -132,6 +133,10 @@ export function StepPreview({
     .replace(/-/g, "")}-${(inquiry.id ?? "0000").slice(-4).toUpperCase()}`;
   const incoterm = inquiry.fields.incoterm?.value ?? "待确认";
   const port = inquiry.fields.port?.value ?? "";
+
+  const specs = inquiry.fields.spec?.value.join(" ") ?? "";
+  const ledDemo = /LED\s*(panel|面板)|平板灯/i.test(inquiry.fields.product?.value ?? "")
+    && /600\s*[x×*]\s*600/i.test(specs) && /\b40\s*W\b/i.test(specs);
 
   function copyDraft() {
     const text = draft?.[lang].text ?? "";
@@ -276,6 +281,7 @@ export function StepPreview({
         </dl>
       </article>
 
+      <LandedCost sheet={sheet} fx={rate} demo={ledDemo} />
       {report && (
         <section className="preview-extra no-print">
           <h3>

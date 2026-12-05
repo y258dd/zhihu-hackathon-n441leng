@@ -56,3 +56,36 @@ test('SCFI 快照标明日期及来源，只接受带箱型单位的正数运价
     assert.ok(Number.isFinite(value) && value > 0, lane);
   }
 });
+
+import { estimateFreight, estimateLanded, ledPriceBand } from './landedCost.ts';
+
+test('海运模型同时考虑毛重和材积，按整箱快照折算上下界', () => {
+  const base = { weightKg: 1000, volumeCbm: 28, lane: 'USWC', mode: 'sea' } as const;
+  const one = estimateFreight(base);
+  assert.equal(one.chargeableKg, 4676);
+  assert.equal(one.freightUsd, 6091);
+  assert.equal(one.min, 6091 * 0.75);
+  assert.equal(one.max, 6091 * 1.25);
+  assert.equal(estimateFreight({ ...base, weightKg: 9352 }).freightUsd, 12182);
+  assert.throws(() => estimateFreight({ ...base, weightKg: NaN }));
+  assert.throws(() => estimateFreight({ ...base, lane: 'SEA' }), /货代实价/);
+  const manual = estimateFreight({ ...base, weightKg: 0, volumeCbm: 0, lane: 'SEA', manualUsd: 750 });
+  assert.deepEqual([manual.min, manual.max], [750, 750]);
+  assert.match(manual.basis, /手动输入/);
+});
+
+test('落地总额按货值加运费计税；可谈空间随渠道条件变化', () => {
+  assert.deepEqual(estimateLanded(900, { min: 100, max: 300 }, 0.25, 0.2), { min: 1500, max: 1800 });
+  const band = ledPriceBand(8, 10, 7.2, 0.3, 0.1);
+  assert.equal(band.anchor.min, 159.6 / 7.2);
+  assert.ok(Math.abs(band.ceiling.max - 34.02) < 0.00001);
+  assert.equal(band.headroom.min, band.ceiling.min - 8);
+  assert.equal(band.suggested, (band.ceiling.min + band.ceiling.max) / 2);
+  const overlap = ledPriceBand(30, 31, 7.2, 0.3, 0.1);
+  assert.equal(overlap.suggested, (30 + overlap.ceiling.max) / 2);
+  const lose = ledPriceBand(50, 55, 7.2, 0.3, 0.1);
+  assert.ok(lose.headroom.max < 0);
+  assert.equal(lose.suggested, null);
+  assert.match(lose.comment, /放弃/);
+  assert.throws(() => ledPriceBand(20, 25, 7.2, 1.5, 0.1));
+});

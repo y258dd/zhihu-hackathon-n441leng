@@ -188,3 +188,19 @@ export const SCFI_SNAPSHOT: FreightSnapshot = {
     { ...SCFI_LANES.EU, value: 4063 },
   ],
 };
+
+/** B 模块的估算场景参数。装载量是分摊假设，不是集装箱标称容积。 */
+export const FREIGHT_MODEL = {
+  kgPerCbm: 167, effectiveCbm: { 'USD/FEU': 28, 'USD/TEU': 14 }, spread: 0.25,
+  weightSource: 'https://www.dhl.com/content/dam/dhl/local/de/dhl-global-forwarding/documents/pdf/de-loc-dgf-terms-conditions-offers-en.pdf',
+} as const;
+
+export const LED_US_REFERENCE = {
+  domestic: { min: 159.60, max: 176.40, note: '深圳龙岗 2019-10-15 工程材料参考价，600×600 mm LED 平板灯，元/套；采购渠道与批量有差异。',
+    source: 'https://www.lg.gov.cn/attachment/0/719/719140/8238750.pdf#page=22' },
+  retail: { min: 39.45, max: 54, note: 'ELEDLights 美国目录，MaxLite 与 RAB 两款 2×2 英尺、最高 40 W 面板灯，按每件美元挂牌价比较。',
+    source: 'https://www.eledlights.com/collections/2x2-led-panel-lights' },
+  checkedAt: '2026-12-06',
+  // 用于体验报价流程的情景假设，须由用户按装箱单、渠道协议和税则更新。
+  kgPerPiece: 2, cbmPerPiece: 0.012, marginPct: 30, importPct: 10,
+} as const;
