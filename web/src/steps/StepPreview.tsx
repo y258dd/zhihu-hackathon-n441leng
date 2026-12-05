@@ -215,13 +215,6 @@ export function StepPreview({
               <dt>Valid until</dt>
               <dd>{validUntil}</dd>
             </div>
-            <div>
-              <dt>Trade Term</dt>
-              <dd>
-                {incoterm === "待确认" ? "To be confirmed" : incoterm}
-                {port ? ` ${port}` : ""}
-              </dd>
-            </div>
           </dl>
         </header>
 
