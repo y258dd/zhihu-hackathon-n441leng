@@ -39,34 +39,34 @@ export function Scenario({
     <details className="scenario">
       <summary>情景测算</summary>
       <label>
-        数量 <b>{count.toLocaleString()}</b>
+        <span>数量</span>
         <input
-          type="range"
+          type="number"
           min="1"
-          max={Math.max(10000, qty * 2)}
           value={count}
-          onChange={(e) => setCount(+e.target.value)}
+          onChange={(e) => setCount(Math.max(1, Math.floor(+e.target.value || 1)))}
         />
       </label>
       <label>
-        汇率（CNY/USD） <b>{fx.toFixed(2)}</b>
+        <span>汇率（CNY/USD）</span>
         <input
-          type="range"
+          type="number"
           min="0.01"
-          max={Math.max(10, rate * 2)}
-          step=".01"
+          step="0.01"
           value={fx}
-          onChange={(e) => setFx(+e.target.value)}
+          onChange={(e) => setFx(Math.max(0.01, +e.target.value || 0.01))}
         />
       </label>
       <label>
-        目标毛利率 <b>{margin}%</b>
+        <span>目标毛利率（%）</span>
         <input
-          type="range"
+          type="number"
           min="0"
           max="99"
           value={margin}
-          onChange={(e) => setMargin(+e.target.value)}
+          onChange={(e) =>
+            setMargin(Math.min(99, Math.max(0, Math.floor(+e.target.value || 0))))
+          }
         />
       </label>
       <p>

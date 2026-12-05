@@ -34,6 +34,27 @@ export function Value({
   );
 }
 
+export function SourceTag({
+  label,
+  item,
+  inspect,
+}: {
+  label: string;
+  item: Traced<unknown>;
+  inspect: Inspect;
+}) {
+  return (
+    <button
+      type="button"
+      className={"src-tag " + item.origin.kind}
+      onClick={() => inspect({ label, item })}
+      aria-label={label + "，查看来源"}
+    >
+      {kinds[item.origin.kind]}
+    </button>
+  );
+}
+
 export function TracePanel({
   selection,
   inquiryId,
