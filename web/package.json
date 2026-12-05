@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node src/core/quote.test.ts && node src/core/rules.test.ts && node src/ui/docRules.test.ts && node src/data/samples/semantic.test.ts"
+    "test": "node src/core/quote.test.ts && node src/core/rules.test.ts && node src/core/polish.test.ts && node src/ui/docRules.test.ts && node src/data/samples/semantic.test.ts"
   },
   "dependencies": {
     "react": "^18.3.1",

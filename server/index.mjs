@@ -79,6 +79,32 @@ async function chat(messages, { timeoutMs = 15_000 } = {}) {
   }
 }
 
+function stripFence(text) {
+  return text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+}
+
+async function handlePolish(req, res) {
+  const body = await readBody(req);
+  const prompt = typeof body.prompt === "string" ? body.prompt : "";
+  const en = typeof body.en === "string" ? body.en : "";
+  const zh = typeof body.zh === "string" ? body.zh : "";
+  if (!prompt || (!en && !zh)) {
+    reply(res, 400, { error: "缺少 prompt 或草稿" });
+    return;
+  }
+  const content = await chat([
+    { role: "system", content: prompt },
+    { role: "user", content: JSON.stringify({ en, zh }) },
+  ]);
+  let payload;
+  try {
+    payload = JSON.parse(stripFence(content));
+  } catch {
+    throw new Error("润色结果不是合法 JSON");
+  }
+  reply(res, 200, payload);
+}
+
 async function handleExtract(req, res) {
   const body = await readBody(req);
   const raw = typeof body.raw === "string" ? body.raw.trim() : "";
@@ -114,6 +140,13 @@ const server = createServer((req, res) => {
       ok: true,
       model: Boolean(BASE_URL && API_KEY && MODEL),
       modelName: MODEL || null,
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/polish") {
+    handlePolish(req, res).catch((error) => {
+      reply(res, 502, { error: error instanceof Error ? error.message : "润色失败" });
     });
     return;
   }

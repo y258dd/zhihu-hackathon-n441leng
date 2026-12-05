@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { draftReplyWithOptions } from "../core/draft";
+import { polishDraft, type PolishedDraft } from "../core/polish";
 import { buildQuoteSheet } from "../core/quote";
 import { checkRisks } from "../core/rules";
 import {
@@ -34,6 +35,9 @@ export function StepPreview({
   const [lang, setLang] = useState<"en" | "zh">("en");
   const [notesOpen, setNotesOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [polish, setPolish] = useState<PolishedDraft | null>(null);
+  const [polishing, setPolishing] = useState(false);
+  const [polishError, setPolishError] = useState("");
   const rate = Number(conditions.fxRate);
   const qtyItem = inquiry?.fields.qty;
   const qty = qtyItem?.value ?? 0;
@@ -74,6 +78,12 @@ export function StepPreview({
         : null,
     [inquiry, built, conditions.variant],
   );
+
+  // 询盘/报价/语气变了，旧的润色版就不再对应，回到模板版。
+  useEffect(() => {
+    setPolish(null);
+    setPolishError("");
+  }, [draft]);
 
   const gaps: { step: Step; text: string }[] = [];
   if (!inquiry) gaps.push({ step: 1, text: "还没有识别客户询盘" });
@@ -133,12 +143,26 @@ export function StepPreview({
   const incoterm = inquiry.fields.incoterm?.value ?? "待确认";
   const port = inquiry.fields.port?.value ?? "";
 
+  const letterText = draft ? (polish?.[lang] ?? draft[lang].text) : "";
+
   function copyDraft() {
-    const text = draft?.[lang].text ?? "";
-    if (!text) return;
-    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    if (!letterText) return;
+    void navigator.clipboard?.writeText(letterText).catch(() => undefined);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
+  }
+
+  async function runPolish() {
+    if (!draft || polishing) return;
+    setPolishing(true);
+    setPolishError("");
+    try {
+      setPolish(await polishDraft(draft.zh.text, draft.en.text));
+    } catch (error) {
+      setPolishError(error instanceof Error ? error.message : "润色失败");
+    } finally {
+      setPolishing(false);
+    }
   }
 
   return (
@@ -329,8 +353,23 @@ export function StepPreview({
                   />{" "}
                   注释
                 </label>
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => void runPolish()}
+                  disabled={polishing}
+                >
+                  {polishing ? "润色中…" : polish ? "重新润色" : "AI 润色"}
+                </button>
+                {polish && (
+                  <button type="button" className="link" onClick={() => setPolish(null)}>
+                    还原模板
+                  </button>
+                )}
               </div>
-              <pre className="letter">{draft[lang].text}</pre>
+              {polishError && <p className="alert small">{polishError}</p>}
+              {polish && <p className="hint">模型润色版 · 数字与条款已校验</p>}
+              <pre className="letter">{letterText}</pre>
               {notesOpen && (
                 <ul className="notes">
                   {draft[lang].annotations.map((annotation, index) => (
