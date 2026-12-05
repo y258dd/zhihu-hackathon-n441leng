@@ -1,19 +1,19 @@
-import { DEMO_COMPANY_RULES } from "../data/samples";
+import type { CompanyRules } from "../core/types";
 
 export interface Conditions {
   fxRate: string;
   variant: "hk" | "sz";
 }
 
-const rules = DEMO_COMPANY_RULES;
-
 export function StepConditions({
   value,
+  rules,
   onChange,
   onNext,
   onBack,
 }: {
   value: Conditions;
+  rules: CompanyRules;
   onChange: (value: Conditions) => void;
   onNext: () => void;
   onBack: () => void;

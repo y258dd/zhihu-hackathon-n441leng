@@ -1,12 +1,25 @@
 import { useState } from "react";
-import type { FactoryQuote, Inquiry } from "./core/types";
-import { DEMO_FX_RATE } from "./data/samples";
+import type { CompanyRules, FactoryQuote, Inquiry } from "./core/types";
+import { DEMO_COMPANY_RULES, DEMO_FX_RATE } from "./data/samples";
 import { StepConditions, type Conditions } from "./steps/StepConditions";
 import { StepFactory } from "./steps/StepFactory";
 import { StepInquiry } from "./steps/StepInquiry";
 import { StepPreview } from "./steps/StepPreview";
+import { parseRules, Settings } from "./ui/Settings";
 import { Stepper, type Step } from "./ui/Stepper";
 import { TracePanel, type Selection } from "./ui/Trace";
+
+const STORAGE_KEY = "crosscraft.companyRules.v1";
+
+function loadCompanyRules(): CompanyRules {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEMO_COMPANY_RULES;
+    return parseRules(JSON.parse(raw)) ?? DEMO_COMPANY_RULES;
+  } catch {
+    return DEMO_COMPANY_RULES;
+  }
+}
 
 export default function App() {
   const [step, setStep] = useState<Step>(1);
@@ -23,6 +36,17 @@ export default function App() {
   });
   const [selection, setSelection] = useState<Selection | null>(null);
   const [error, setError] = useState("");
+  const [companyRules, setCompanyRules] = useState<CompanyRules>(loadCompanyRules);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  function saveRules(next: CompanyRules) {
+    setCompanyRules(next);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // 浏览器不让存就只在本次会话生效
+    }
+  }
 
   function go(target: Step) {
     setStep(target);
@@ -56,6 +80,13 @@ export default function App() {
           跨制通 <span>CrossCraft</span>
         </div>
         <div className="topbar-note">工厂含税价 → 买家能签的美元报价</div>
+        <button
+          className="btn topbar-settings"
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+        >
+          公司规则
+        </button>
       </header>
 
       <main className="page">
@@ -104,6 +135,7 @@ export default function App() {
         {step === 3 && (
           <StepConditions
             value={conditions}
+            rules={companyRules}
             onChange={setConditions}
             onNext={() => go(4)}
             onBack={() => go(2)}
@@ -114,6 +146,7 @@ export default function App() {
           <StepPreview
             inquiry={inquiry}
             quote={factory}
+            rules={companyRules}
             conditions={conditions}
             onJump={go}
             onInspect={setSelection}
@@ -130,6 +163,13 @@ export default function App() {
           close={() => setSelection(null)}
         />
       )}
+
+      <Settings
+        open={settingsOpen}
+        rules={companyRules}
+        onSave={saveRules}
+        onClose={() => setSettingsOpen(false)}
+      />
     </div>
   );
 }

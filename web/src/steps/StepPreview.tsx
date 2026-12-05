@@ -4,11 +4,11 @@ import { buildQuoteSheet } from "../core/quote";
 import { checkRisks } from "../core/rules";
 import {
   traced,
+  type CompanyRules,
   type FactoryQuote,
   type Inquiry,
   type Rule,
 } from "../core/types";
-import { DEMO_COMPANY_RULES } from "../data/samples";
 import library from "../rules/rules.json";
 import { Audit } from "../ui/Audit";
 import { money, Scenario } from "../ui/Scenario";
@@ -20,12 +20,14 @@ const rulebook = library as Rule[];
 export function StepPreview({
   inquiry,
   quote,
+  rules,
   conditions,
   onJump,
   onInspect,
 }: {
   inquiry: Inquiry | null;
   quote: FactoryQuote | null;
+  rules: CompanyRules;
   conditions: { fxRate: string; variant: "hk" | "sz" };
   onJump: (step: Step) => void;
   onInspect: Inspect;
@@ -33,7 +35,6 @@ export function StepPreview({
   const [lang, setLang] = useState<"en" | "zh">("en");
   const [notesOpen, setNotesOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const rules = DEMO_COMPANY_RULES;
   const rate = Number(conditions.fxRate);
   const qtyItem = inquiry?.fields.qty;
   const qty = qtyItem?.value ?? 0;
@@ -59,7 +60,7 @@ export function StepPreview({
         failure: error instanceof Error ? error.message : "换算失败",
       };
     }
-  }, [inquiry, quote, qty, rate]);
+  }, [inquiry, quote, qty, rate, rules]);
 
   const report = useMemo(
     () => (inquiry ? checkRisks(inquiry, rulebook) : null),

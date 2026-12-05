@@ -921,6 +921,94 @@ details button {
   }
 }
 
+/* 公司规则设置抽屉 */
+.topbar-settings {
+  margin-left: auto;
+}
+
+.settings-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(29, 28, 25, 0.28);
+  z-index: 40;
+}
+
+.settings {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: min(430px, 94vw);
+  background: var(--paper);
+  border-left: 1px solid var(--line);
+  padding: 20px;
+  overflow: auto;
+  z-index: 45;
+  box-shadow: -8px 0 24px rgba(29, 28, 25, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.settings header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.settings header h2 {
+  font-family: var(--serif);
+  font-size: 18px;
+  margin: 0;
+}
+
+.settings header .hint {
+  margin: 4px 0 0;
+}
+
+.settings section h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+
+.settings-field {
+  display: grid;
+  grid-template-columns: 1fr 130px;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+  padding: 5px 0;
+}
+
+.settings-field input {
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  border-radius: 2px;
+}
+
+.settings textarea {
+  width: 100%;
+  min-height: 130px;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  border: 1px solid var(--line);
+  background: #fbfaf6;
+  padding: 10px;
+  border-radius: 2px;
+}
+
+.settings footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 /* 打印：只留单据 */
 @media print {
   body {
@@ -934,6 +1022,8 @@ details button {
   .preview-bar,
   .step-nav,
   .trace,
+  .settings,
+  .settings-mask,
   .alert {
     display: none !important;
   }
