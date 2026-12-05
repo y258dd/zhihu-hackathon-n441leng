@@ -1,3 +1,4 @@
+import { LandedCost } from "../ui/LandedCost";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { draftReplyWithOptions } from "../core/draft";
 import { exportWord } from "../core/export";
@@ -146,6 +147,9 @@ export function StepPreview({
   const incoterm = inquiry.fields.incoterm?.value ?? "待确认";
   const port = inquiry.fields.port?.value ?? "";
 
+  const specs = inquiry.fields.spec?.value.join(" ") ?? "";
+  const ledDemo = /LED\s*(panel|面板)|平板灯/i.test(inquiry.fields.product?.value ?? "")
+    && /600\s*[x×*]\s*600/i.test(specs) && /\b40\s*W\b/i.test(specs);
   const letterText = draft ? (polish?.[lang] ?? draft[lang].text) : "";
 
   function copyDraft() {
@@ -337,6 +341,7 @@ export function StepPreview({
         </div>
       </section>
 
+      <LandedCost sheet={sheet} fx={rate} demo={ledDemo} />
       {report && (
         <section className="preview-extra no-print">
           <h3>
