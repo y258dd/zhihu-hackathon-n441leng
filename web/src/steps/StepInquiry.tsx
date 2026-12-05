@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { extractInquiryWithStatus } from "../core/extract";
+import { createBackendModel } from "../core/model";
 import type { Inquiry, InquiryFields } from "../core/types";
 import { SEMANTIC_SAMPLES } from "../data/samples";
 import { FIELD_HINTS, FIELD_LABELS, parseInquiryInput } from "../ui/edit";
@@ -53,7 +54,10 @@ export function StepInquiry({
     setBusy(true);
     setStale(false);
     try {
-      const result = await extractInquiryWithStatus(text, "whatsapp");
+      const result = await extractInquiryWithStatus(text, "whatsapp", {
+        model: createBackendModel(),
+        timeoutMs: 12_000,
+      });
       if (id !== seq.current) return;
       lastRaw.current = text;
       onResult(result.inquiry, result.notice ?? "");
