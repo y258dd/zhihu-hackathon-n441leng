@@ -19,3 +19,4 @@ techguide/图片和附件/
 .env
 server/.env
 web/_tmp/
+web/.env.local
