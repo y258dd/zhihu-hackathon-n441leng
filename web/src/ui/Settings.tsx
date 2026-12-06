@@ -260,12 +260,12 @@ export function Settings({
             <h2>公司规则</h2>
             <p className="hint">改完保存，报价换算和发货前核对立刻按新规则走。</p>
           </div>
-          <button className="btn" type="button" onClick={onClose}>
-            关闭 ×
+          <button className="drawer-close" type="button" aria-label="关闭设置" onClick={onClose}>
+            ×
           </button>
         </header>
 
-        <section>
+                <section>
           <h3>报价参数</h3>
           <label className="settings-field">
             <span>目标毛利率（%）</span>

@@ -32,7 +32,7 @@ export function Stepper({
             onClick={() => onJump(item.id)}
           >
             <span className="dot" aria-hidden="true">
-              {done[item.id] ? "✓" : item.id}
+              {item.id === current || !done[item.id] ? item.id : "✓"}
             </span>
             <span className="name">{item.label}</span>
           </button>

@@ -1,9 +1,12 @@
 import { useRef, useState } from "react";
 import { extractInquiryWithStatus } from "../core/extract";
 import { createBackendModel } from "../core/model";
+import { detectCountry } from "../core/rules";
 import type { Inquiry, InquiryFields } from "../core/types";
+import { DESTINATION_PROFILES } from "../data/landedCost";
 import { SEMANTIC_SAMPLES } from "../data/samples";
 import { FIELD_HINTS, FIELD_LABELS, parseInquiryInput } from "../ui/edit";
+import { ExtractionBadge } from "../ui/ModelActivity";
 import { SourceTag, type Inspect } from "../ui/Trace";
 
 const ORDER: (keyof InquiryFields)[] = [
@@ -41,16 +44,22 @@ export function StepInquiry({
 }) {
   const [busy, setBusy] = useState(false);
   const [stale, setStale] = useState(false);
+  const [extra, setExtra] = useState("");
+  const [lastStatus, setLastStatus] = useState<
+    "model" | "offline" | "fallback" | "empty" | null
+  >(null);
+  const [tookMs, setTookMs] = useState<number | null>(null);
   const seq = useRef(0);
   const lastRaw = useRef("");
 
-  async function recognize() {
-    const text = raw.trim();
+  async function recognize(override?: string) {
+    const text = (override ?? raw).trim();
     if (!text) {
       onError("先把客户的消息粘进来，中英文都行。");
       return;
     }
     const id = ++seq.current;
+    const startedAt = performance.now();
     setBusy(true);
     setStale(false);
     try {
@@ -60,6 +69,8 @@ export function StepInquiry({
       });
       if (id !== seq.current) return;
       lastRaw.current = text;
+      setLastStatus(result.status);
+      setTookMs(Math.round(performance.now() - startedAt));
       onResult(result.inquiry, result.notice ?? "");
     } catch (error) {
       onError(error instanceof Error ? error.message : "识别失败，请重试。");
@@ -91,6 +102,11 @@ export function StepInquiry({
     if (Array.isArray(item.value)) return item.value.join("、");
     return String(item.value);
   }
+
+  const destCode = inquiry ? detectCountry(inquiry.rawText) : null;
+  const destProfile = destCode
+    ? DESTINATION_PROFILES.find((item) => item.code === destCode)
+    : undefined;
 
   const example = EXAMPLE_INQUIRY;
 
@@ -135,15 +151,21 @@ export function StepInquiry({
               填入一段示例
             </button>
           )}
-          <span className="hint">离线规则引擎在本机运行，识别结果逐项可改。</span>
         </div>
       </form>
+
+      {busy && !inquiry && (
+        <div className="processing">
+          <span className="scanbar" />
+          <p>模型正在读这段询盘，逐项对齐原文…</p>
+        </div>
+      )}
 
       {inquiry ? (
         <div className="result">
           <div className="result-head">
             <h2>识别结果</h2>
-            <span className="chip ok">可逐项修改</span>
+            <ExtractionBadge status={lastStatus} ms={tookMs} busy={busy} />
           </div>
           <div className="field-rows">
             {ORDER.map((key) => {
@@ -183,6 +205,9 @@ export function StepInquiry({
             })}
           </div>
           {notice && <p className="hint">{notice}</p>}
+          <p className="hint dest-hint">
+            目的地（推断）：{destProfile ? `${destProfile.name}（${destProfile.code}）` : "未识别，下一步落地成本里可手动选目的国"}
+          </p>
           {inquiry.missing.length > 0 && (
             <details className="missing" open>
               <summary>还缺 {inquiry.missing.length} 项信息</summary>
@@ -195,6 +220,32 @@ export function StepInquiry({
               ))}
             </details>
           )}
+          <div className="append">
+            <span className="label-line">
+              追加客户最新一条消息
+              <em className="chip">多轮对话合并识别</em>
+            </span>
+            <textarea
+              value={extra}
+              onChange={(event) => setExtra(event.target.value)}
+              placeholder="价格、数量、包装常要谈几轮。把客户最新回复粘到这里，会和上面的原文合起来重新识别，新出现的字段覆盖旧值。"
+            />
+            <div className="row-actions">
+              <button
+                className="btn btn-primary"
+                type="button"
+                disabled={busy || !extra.trim()}
+                onClick={() => {
+                  const merged = [raw.trim(), extra.trim()].filter(Boolean).join("\n");
+                  onRaw(merged);
+                  setExtra("");
+                  void recognize(merged);
+                }}
+              >
+                {busy ? "识别中…" : "追加并重新识别"}
+              </button>
+            </div>
+          </div>
         </div>
       ) : (
         <p className="empty-hint">

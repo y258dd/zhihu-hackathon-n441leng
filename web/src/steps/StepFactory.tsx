@@ -3,6 +3,7 @@ import { extractFactoryQuote } from "../core/extract";
 import type { FactoryQuote } from "../core/types";
 import { SEMANTIC_SAMPLES } from "../data/samples";
 import { makeFactoryQuote, quoteDraft, type FactoryDraft } from "../ui/edit";
+import { ExtractionBadge } from "../ui/ModelActivity";
 
 const EXAMPLE_FACTORY =
   SEMANTIC_SAMPLES.flatMap((sample) =>
@@ -116,7 +117,7 @@ export function StepFactory({
               填入一段示例
             </button>
           )}
-          <span className="hint">识别后，下面每个数字都能直接改。</span>
+
         </div>
       </form>
 
@@ -124,9 +125,9 @@ export function StepFactory({
         <div className="result-head">
           <h2>工厂价格</h2>
           {quote ? (
-            <span className="chip ok">已识别，可修改</span>
+            <ExtractionBadge status="rules" ms={null} />
           ) : (
-            <span className="chip warn">待补齐</span>
+            <span className="chip">等待输入</span>
           )}
         </div>
         {notice && <p className="alert small">{notice}</p>}

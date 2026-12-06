@@ -39,11 +39,11 @@ export function Audit({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <details>
+    <details className="panel-fold">
       <summary>报价审计</summary>
       <p>单价显示两位小数。整单按未舍入单价乘以订购数量计算，最后保留两位小数。</p>
       <details><summary>查看原文、公式与来源记录</summary><pre>{JSON.stringify(audit, null, 2)}</pre></details>
-      <button onClick={download}>导出审计记录</button>
+      <button type="button" className="btn btn-sm" onClick={download}>导出审计记录</button>
     </details>
   );
 }

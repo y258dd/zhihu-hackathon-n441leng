@@ -4,7 +4,7 @@ import { draftReplyWithOptions } from "../core/draft";
 import { exportWord } from "../core/export";
 import { polishDraft, type PolishedDraft } from "../core/polish";
 import { buildQuoteSheet } from "../core/quote";
-import { checkRisks } from "../core/rules";
+import { checkRisks, detectCountry } from "../core/rules";
 import {
   traced,
   type CompanyRules,
@@ -13,8 +13,11 @@ import {
   type Rule,
 } from "../core/types";
 import { Audit } from "../ui/Audit";
+import { ComplianceCard } from "../ui/Compliance";
+import { useElapsed } from "../ui/ModelActivity";
 import { money, Scenario } from "../ui/Scenario";
 import { Value, type Inspect } from "../ui/Trace";
+import { useCountUp } from "../ui/useCountUp";
 import type { Step } from "../ui/Stepper";
 
 export function StepPreview({
@@ -23,6 +26,7 @@ export function StepPreview({
   rules,
   rulebook,
   conditions,
+  onVariant,
   onJump,
   onInspect,
 }: {
@@ -31,6 +35,7 @@ export function StepPreview({
   rules: CompanyRules;
   rulebook: Rule[];
   conditions: { fxRate: string; variant: "hk" | "sz" };
+  onVariant: (variant: "hk" | "sz") => void;
   onJump: (step: Step) => void;
   onInspect: Inspect;
 }) {
@@ -39,6 +44,8 @@ export function StepPreview({
   const [copied, setCopied] = useState(false);
   const [polish, setPolish] = useState<PolishedDraft | null>(null);
   const [polishing, setPolishing] = useState(false);
+  const [polishMs, setPolishMs] = useState<number | null>(null);
+  const polishingSecs = useElapsed(polishing);
   const [polishError, setPolishError] = useState("");
   const sheetRef = useRef<HTMLElement>(null);
   const rate = Number(conditions.fxRate);
@@ -86,6 +93,7 @@ export function StepPreview({
   useEffect(() => {
     setPolish(null);
     setPolishError("");
+    setPolishMs(null);
   }, [draft]);
 
   const gaps: { step: Step; text: string }[] = [];
@@ -161,10 +169,12 @@ export function StepPreview({
 
   async function runPolish() {
     if (!draft || polishing) return;
+    const startedAt = performance.now();
     setPolishing(true);
     setPolishError("");
     try {
       setPolish(await polishDraft(draft.zh.text, draft.en.text));
+      setPolishMs(Math.round(performance.now() - startedAt));
     } catch (error) {
       setPolishError(error instanceof Error ? error.message : "润色失败");
     } finally {
@@ -174,31 +184,31 @@ export function StepPreview({
 
   return (
     <section className="step preview">
+      {/* ===== 区块 A：对外交付 ===== */}
       <div className="preview-bar no-print">
-        <button className="btn" type="button" onClick={() => window.print()}>
-          打印 / 存为 PDF
-        </button>
-        <button
-          className="btn"
-          type="button"
-          onClick={() => {
-            if (sheetRef.current) exportWord(sheetRef.current, quoteNo);
-          }}
-        >
-          导出 Word
-        </button>
-        {draft && (
-          <button className="btn" type="button" onClick={copyDraft}>
-            {copied ? "已复制 ✓" : "复制回复草稿"}
+        <span className="eyebrow">对外交付 · 客户收到的单据</span>
+        <div className="preview-actions">
+          <button className="btn btn-primary" type="button" onClick={() => window.print()}>
+            打印 / 存为 PDF
           </button>
-        )}
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              if (sheetRef.current) exportWord(sheetRef.current, quoteNo);
+            }}
+          >
+            导出 Word
+          </button>
+        </div>
       </div>
 
       <article className="sheet" ref={sheetRef}>
         <header className="sheet-head">
           <div>
             <div className="sheet-title">
-              QUOTATION <small>跨制通 · CrossTrade</small>
+              QUOTATION <small>CrossTrade · 跨制通</small>
+              <span className="sheet-stamp">Draft</span>
             </div>
             <div className="sheet-sub">Export quotation · prices in USD</div>
           </div>
@@ -261,6 +271,17 @@ export function StepPreview({
           </tbody>
         </table>
 
+        <div className="sheet-summary">
+          <div>
+            <span>Suggested unit price</span>
+            <strong>USD {money(sheet.suggestedPriceUsd.value)}</strong>
+          </div>
+          <div>
+            <span>Total amount</span>
+            <strong>USD {money(sheet.totalAmountUsd.value)}</strong>
+          </div>
+        </div>
+
         <dl className="terms">
           <div>
             <dt>Trade Term</dt>
@@ -285,149 +306,210 @@ export function StepPreview({
         </p>
       </article>
 
-      <section className="cost-sheet no-print">
-        <h3>
-          内部核算 <small>含税出厂价换算成美元报价，每一步都能点开看依据</small>
-        </h3>
-        <div className="cost-head">
-          <span>
-            含税出厂价 <b>CNY {money(quote.unitPriceInclVat.value)}</b> / 件
-          </span>
-          <span>
-            增值税率 <b>{(quote.vatRate.value * 100).toFixed(0)}%</b>
-          </span>
-          <span>
-            毛利率口径 <b>{sheet.margin.basis}</b> · 实际{" "}
-            {(sheet.margin.actual.value * 100).toFixed(2)}%
-          </span>
-        </div>
-        <table className="calc">
-          <thead>
-            <tr>
-              <th>步骤</th>
-              <th>公式</th>
-              <th className="num">结果</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sheet.lines.map((line) => (
-              <tr key={line.step}>
-                <td>{line.label}</td>
-                <td>
-                  <code>{line.formula}</code>
-                </td>
-                <td className="num">
-                  <Value
-                    label={line.label}
-                    item={line.traced}
-                    inspect={onInspect}
-                    display={`${line.unit} ${money(line.value)}`}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* 回复草稿：跟单据一起发出去的那封信 */}
+      {draft && (
+        <section className="surface-card reply-card no-print">
+          <header className="card-head">
+            <h3>回复草稿</h3>
+            <div className="variant-switch" role="group" aria-label="回复语气">
+              <button
+                type="button"
+                className={conditions.variant === "hk" ? "on" : ""}
+                onClick={() => onVariant("hk")}
+              >
+                港版 · 正式商务
+              </button>
+              <button
+                type="button"
+                className={conditions.variant === "sz" ? "on" : ""}
+                onClick={() => onVariant("sz")}
+              >
+                深版 · 直接简洁
+              </button>
+            </div>
+            <button className="btn btn-sm" type="button" onClick={copyDraft}>
+              {copied ? "已复制 ✓" : "复制草稿"}
+            </button>
+          </header>
 
-        <div className="sheet-totals">
-          <div>
-            <span>建议单价（USD / 件）</span>
-            <strong>{money(sheet.suggestedPriceUsd.value)}</strong>
+          <div className="tabs">
+            <button
+              type="button"
+              className={lang === "en" ? "on" : ""}
+              onClick={() => setLang("en")}
+            >
+              English · 发给买家
+            </button>
+            <button
+              type="button"
+              className={lang === "zh" ? "on" : ""}
+              onClick={() => setLang("zh")}
+            >
+              中文 · 内部核对
+            </button>
+            <label className="notes-toggle">
+              <input
+                type="checkbox"
+                checked={notesOpen}
+                onChange={(event) => setNotesOpen(event.target.checked)}
+              />{" "}
+              注释
+            </label>
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => void runPolish()}
+              disabled={polishing}
+            >
+              {polishing
+                ? `模型润色中 ${polishingSecs.toFixed(1)}s`
+                : polish
+                  ? "重新润色"
+                  : "AI 润色"}
+            </button>
+            {polish && (
+              <button type="button" className="link" onClick={() => setPolish(null)}>
+                还原模板
+              </button>
+            )}
           </div>
-          <div>
-            <span>整单金额（USD）</span>
-            <strong>{money(sheet.totalAmountUsd.value)}</strong>
-          </div>
-        </div>
-      </section>
-
-      <LandedCost sheet={sheet} fx={rate} demo={ledDemo} />
-      {report && (
-        <section className="preview-extra no-print">
-          <h3>
-            发货前核对 · {report.summary.needsConfirm} 项待确认 ·{" "}
-            {report.summary.notCovered} 项未覆盖
-          </h3>
-          <ul className="checks">
-            {report.checks.map((check) => (
-              <li key={check.status === "not-covered" ? check.topic : check.rule.id}>
-                <b>
-                  {check.status === "ok"
-                    ? "已核"
-                    : check.status === "needs-confirm"
-                      ? "待确认"
-                      : "未收录"}
-                </b>
-                {" · "}
-                {check.status === "not-covered" ? check.topic : check.rule.title}
-                <p>
-                  {check.status === "not-covered" ? check.note : check.rule.statement}
-                </p>
-                {check.status !== "not-covered" && (
-                  <small>来源：{check.rule.source.name}</small>
-                )}
-              </li>
-            ))}
-          </ul>
-
-          {draft && (
-            <>
-              <div className="tabs">
-                <button
-                  type="button"
-                  className={lang === "en" ? "on" : ""}
-                  onClick={() => setLang("en")}
-                >
-                  English · 发给买家
-                </button>
-                <button
-                  type="button"
-                  className={lang === "zh" ? "on" : ""}
-                  onClick={() => setLang("zh")}
-                >
-                  中文 · 内部核对
-                </button>
-                <label className="notes-toggle">
-                  <input
-                    type="checkbox"
-                    checked={notesOpen}
-                    onChange={(event) => setNotesOpen(event.target.checked)}
-                  />{" "}
-                  注释
-                </label>
-                <button
-                  type="button"
-                  className="btn small"
-                  onClick={() => void runPolish()}
-                  disabled={polishing}
-                >
-                  {polishing ? "润色中…" : polish ? "重新润色" : "AI 润色"}
-                </button>
-                {polish && (
-                  <button type="button" className="link" onClick={() => setPolish(null)}>
-                    还原模板
-                  </button>
-                )}
-              </div>
-              {polishError && <p className="alert small">{polishError}</p>}
-              {polish && <p className="hint">模型润色版 · 数字与条款已校验</p>}
-              <pre className="letter">{letterText}</pre>
-              {notesOpen && (
-                <ul className="notes">
-                  {draft[lang].annotations.map((annotation, index) => (
-                    <li key={index} className={annotation.kind}>
-                      {annotation.text}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
+          {polishError && <p className="alert small">{polishError}</p>}
+          {polish && (
+            <p className="hint">
+              模型润色版
+              {polishMs !== null && ` · 用时 ${(polishMs / 1000).toFixed(1)}s`}
+              {" · "}数字与条款已校验
+            </p>
           )}
-
-          <Scenario quote={quote} rules={rules} qty={qty} rate={rate} inspect={onInspect} />
-          <Audit inquiry={inquiry} quote={quote} sheet={sheet} rate={rate} rules={rules} />
+          <pre className={polishing ? "letter is-loading" : "letter"}>{letterText}</pre>
+          {polishing && (
+            <div className="polish-progress" role="status">
+              <span className="scanbar" />
+              <span className="polish-progress-text">
+                模型正在重写语气，逐句比对数字与条款…
+              </span>
+            </div>
+          )}
+          {notesOpen && (
+            <ul className="notes">
+              {draft[lang].annotations.map((annotation, index) => (
+                <li key={index} className={annotation.kind}>
+                  {annotation.text}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
+
+      {/* ===== 区块 B：内部复核 ===== */}
+      <div className="review-zone no-print">
+        <div className="zone-head">
+          <span className="eyebrow">内部复核 · 不随单据发出</span>
+        </div>
+
+        <section className="surface-card">
+          <header className="card-head">
+            <h3>
+              核算表 <small>含税出厂价换算成美元报价，每一步都能点开看依据</small>
+            </h3>
+          </header>
+          <div className="cost-head">
+            <span>
+              含税出厂价 <b>CNY {money(quote.unitPriceInclVat.value)}</b> / 件
+            </span>
+            <span>
+              增值税率 <b>{(quote.vatRate.value * 100).toFixed(0)}%</b>
+            </span>
+            <span>
+              毛利率口径 <b>{sheet.margin.basis}</b> · 实际{" "}
+              {(sheet.margin.actual.value * 100).toFixed(2)}%
+            </span>
+          </div>
+          <table className="calc">
+            <thead>
+              <tr>
+                <th>步骤</th>
+                <th>公式</th>
+                <th className="num">结果</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sheet.lines.map((line) => (
+                <tr key={line.step}>
+                  <td>{line.label}</td>
+                  <td>
+                    <code>{line.formula}</code>
+                  </td>
+                  <td className="num">
+                    <Value
+                      label={line.label}
+                      item={line.traced}
+                      inspect={onInspect}
+                      display={`${line.unit} ${money(line.value)}`}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="sheet-totals">
+            <div>
+              <span>建议单价（USD / 件）</span>
+              <Amount value={sheet.suggestedPriceUsd.value} />
+            </div>
+            <div>
+              <span>整单金额（USD）</span>
+              <Amount value={sheet.totalAmountUsd.value} />
+            </div>
+          </div>
+        </section>
+
+        {report && (
+          <details className="fold-card">
+            <summary>
+              发货前核对
+              <span className="chip">
+                {report.summary.needsConfirm} 项待确认 · {report.summary.notCovered} 项未覆盖
+              </span>
+            </summary>
+            <ul className="checks">
+              {report.checks.map((check) => (
+                <li key={check.status === "not-covered" ? check.topic : check.rule.id}>
+                  <b>
+                    {check.status === "ok"
+                      ? "已核"
+                      : check.status === "needs-confirm"
+                        ? "待确认"
+                        : "未收录"}
+                  </b>
+                  {" · "}
+                  {check.status === "not-covered" ? check.topic : check.rule.title}
+                  <p>
+                    {check.status === "not-covered" ? check.note : check.rule.statement}
+                  </p>
+                  {check.status !== "not-covered" && (
+                    <small>来源：{check.rule.source.name}</small>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
+        <ComplianceCard inquiry={inquiry} />
+
+        <LandedCost
+          sheet={sheet}
+          fx={rate}
+          demo={ledDemo}
+          destination={detectCountry(inquiry.rawText)}
+        />
+
+        {report && <Scenario quote={quote} rules={rules} qty={qty} rate={rate} inspect={onInspect} />}
+        {report && <Audit inquiry={inquiry} quote={quote} sheet={sheet} rate={rate} rules={rules} />}
+      </div>
 
       <footer className="step-nav no-print">
         <button className="btn" type="button" onClick={() => onJump(3)}>
@@ -437,4 +519,10 @@ export function StepPreview({
       </footer>
     </section>
   );
+}
+
+/** 金额滚动显示：从 0 数到目标值，减少动效时直接显示终值。 */
+function Amount({ value }: { value: number }) {
+  const shown = useCountUp(value);
+  return <strong>{money(shown)}</strong>;
 }

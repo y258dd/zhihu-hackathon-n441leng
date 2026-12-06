@@ -33,19 +33,6 @@ export function StepConditions({
           />
           <span className="src">行情中间价</span>
         </label>
-        <label className="field-row">
-          <span>回复语气</span>
-          <select
-            value={value.variant}
-            onChange={(event) =>
-              onChange({ ...value, variant: event.target.value as "hk" | "sz" })
-            }
-          >
-            <option value="hk">港版 · 正式商务</option>
-            <option value="sz">深版 · 直接简洁</option>
-          </select>
-          <span className="src">可改</span>
-        </label>
       </div>
 
       <p className="hint">公司内规已经内置，默认不用动：</p>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CompanyRules, FactoryQuote, Inquiry, Rule } from "./core/types";
 import { DEMO_COMPANY_RULES, DEMO_FX_RATE } from "./data/samples";
 import { StepConditions, type Conditions } from "./steps/StepConditions";
@@ -14,6 +14,7 @@ import {
 import { Stepper, type Step } from "./ui/Stepper";
 import { TracePanel, type Selection } from "./ui/Trace";
 
+const THEME_KEY = "crosscraft.theme.v1";
 const STORAGE_KEY = "crosscraft.companyRules.v1";
 const RISK_KEY = "crosscraft.riskRules.v1";
 
@@ -42,6 +43,19 @@ function loadRiskState(): { rules: Rule[]; disabled: string[] } {
   }
 }
 
+type Theme = "dark" | "light";
+
+function loadTheme(): Theme {
+  try {
+    return window.localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
+// 首屏就定主题，避免刷新时先闪一下深色
+document.documentElement.dataset.theme = loadTheme();
+
 export default function App() {
   const [step, setStep] = useState<Step>(1);
   const [reached, setReached] = useState<Step>(1);
@@ -60,6 +74,16 @@ export default function App() {
   const [companyRules, setCompanyRules] = useState<CompanyRules>(loadCompanyRules);
   const [riskState, setRiskState] = useState(loadRiskState);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>(loadTheme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // 浏览器不让存就只在本次会话生效
+    }
+  }, [theme]);
 
   function saveSettings(
     company: CompanyRules,
@@ -116,6 +140,24 @@ export default function App() {
         </div>
         <div className="topbar-note">工厂含税价 → 买家能签的美元报价</div>
         <button
+          className="theme-toggle"
+          type="button"
+          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          title={theme === "dark" ? "切换浅色模式" : "切换深色模式"}
+          aria-label="切换界面主题"
+        >
+          {theme === "dark" ? (
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="4.5" />
+              <path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+            </svg>
+          )}
+        </button>
+        <button
           className="btn topbar-settings"
           type="button"
           onClick={() => setSettingsOpen(true)}
@@ -124,7 +166,7 @@ export default function App() {
         </button>
       </header>
 
-      <main className="page">
+      <main className={step === 4 ? "page wide" : "page"}>
         <div className="page-head">
           <h1>算一份能发出去的报价单</h1>
           <p>
@@ -184,6 +226,7 @@ export default function App() {
             rules={companyRules}
             rulebook={activeRiskRules}
             conditions={conditions}
+            onVariant={(variant) => setConditions({ ...conditions, variant })}
             onJump={go}
             onInspect={setSelection}
           />

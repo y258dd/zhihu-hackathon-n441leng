@@ -67,9 +67,10 @@ export function DocToRules({ onImport }: { onImport: (rules: Rule[]) => void }) 
   return (
     <div className="doc-tools">
       <label className="doc-file">
-        <span>上传规则文档（.txt / .md）</span>
+        <span className="btn btn-sm">上传规则文档（.txt / .md）</span>
         <input
           ref={fileRef}
+          className="sr-only"
           type="file"
           accept=".txt,.md,text/plain,text/markdown"
           onChange={(event) => loadFile(event.target.files?.[0])}
@@ -89,13 +90,13 @@ export function DocToRules({ onImport }: { onImport: (rules: Rule[]) => void }) 
           解析成规则
         </button>
         {parsed.length > 0 && (
-          <button className="btn primary" type="button" onClick={add}>
+          <button className="btn btn-primary" type="button" onClick={add}>
             把勾选的 {checked.length} 条加入规则库
           </button>
         )}
       </div>
 
-      {error && <p className="settings-error">{error}</p>}
+      {error && <p className="alert small">{error}</p>}
 
       {parsed.length > 0 && (
         <ul className="doc-rules">
@@ -121,7 +122,7 @@ export function DocToRules({ onImport }: { onImport: (rules: Rule[]) => void }) 
         </ul>
       )}
 
-      <p className="settings-note">
+      <p className="hint">
         解析是启发式的：按空行、编号和标题切段，分类靠关键词。每一条都会标“待确认”，导入后请逐条看一遍再用。
       </p>
     </div>
