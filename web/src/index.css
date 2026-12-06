@@ -2644,3 +2644,31 @@ input[type="number"] { -moz-appearance: textfield; }
 .compliance-note { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line-soft); font-size: 11px; line-height: 1.65; color: var(--muted); }
 [data-theme="light"] .cg-item { background: #fffdfa; border-color: var(--line); }
 @media (max-width: 560px) { .cg-item { grid-template-columns: 18px 1fr; gap: 10px; } }
+
+/* ===== 打印最终覆盖：必须放在文件末尾才能压过后面的屏幕装饰 ===== */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    background-image: none !important;
+  }
+  .page .step {
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .sheet {
+    background: #fff !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+  .sheet-stamp,
+  .party-edit-btn,
+  .party-edit {
+    display: none !important;
+  }
+}
