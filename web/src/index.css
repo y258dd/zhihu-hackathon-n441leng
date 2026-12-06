@@ -1157,9 +1157,19 @@ details button {
 }
 
 /* 打印：只留单据 */
+/* 打印：A4 纸面，只留报价单本体 */
+@page {
+  size: A4;
+  margin: 14mm 12mm;
+}
+
 @media print {
+  html,
   body {
-    background: var(--surface);
+    background: #fff !important;
+    background-image: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   .topbar,
@@ -1176,14 +1186,57 @@ details button {
   }
 
   .page {
-    max-width: none;
-    padding: 0;
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   .step,
   .sheet {
     border: none;
+    border-radius: 0;
+    box-shadow: none;
     padding: 0;
+    width: 100%;
+    max-width: none;
+  }
+
+  /* 抬头四列别挤成换行 */
+  .sheet-head dl {
+    gap: 16px;
+  }
+  .sheet-head dd {
+    white-space: nowrap;
+  }
+  .sheet-title small,
+  .sheet-sub,
+  .sheet-stamp {
+    white-space: nowrap;
+  }
+
+  /* 合计区收紧，避免大数字顶出纸边 */
+  .sheet-summary {
+    gap: 32px;
+    padding-right: 8px;
+    break-inside: avoid;
+  }
+  .sheet-summary strong {
+    font-size: 19px;
+  }
+
+  .sheet-head,
+  .sheet-parties,
+  .terms,
+  .sheet-foot {
+    break-inside: avoid;
+  }
+  .sheet-head {
+    break-after: avoid;
+  }
+  .lines tr,
+  .calc tr {
+    break-inside: avoid;
   }
 }
 
