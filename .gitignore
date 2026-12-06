@@ -18,3 +18,4 @@ techguide/图片和附件/
 # 密钥（Access Secret 只放 server/.env）
 .env
 server/.env
+web/_tmp/
