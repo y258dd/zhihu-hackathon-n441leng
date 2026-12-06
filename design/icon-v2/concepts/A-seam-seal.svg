@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>
+  <radialGradient id="bg" cx="0.22" cy="0.14" r="1.05">
+    <stop offset="0" stop-color="#232863"/>
+    <stop offset="0.55" stop-color="#11131C"/>
+    <stop offset="1" stop-color="#0B0D12"/>
+  </radialGradient>
+</defs>
+<rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+<rect x="132" y="196" width="372" height="688" rx="36" fill="#4B56D2"/>
+<rect x="520" y="140" width="372" height="688" rx="36" fill="#F6F4EE"/>
+<g transform="rotate(-8 512 512)">
+  <rect x="340" y="340" width="344" height="344" rx="36" fill="#B8452F"/>
+  <rect x="412" y="412" width="200" height="200" rx="10" fill="none" stroke="#F6F4EE" stroke-width="34"/>
+</g>
+<!-- ¥ on the factory side (drawn as paths, no font dependency) -->
+<g transform="translate(256 292) scale(0.85)" fill="none" stroke="#F6F4EE" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M-50 -66 L0 -6 L50 -66 M0 -6 V68 M-42 14 H42 M-42 46 H42"/>
+</g>
+<!-- $ on the quotation side -->
+<g transform="translate(798 726) scale(0.85)" fill="none" stroke="#0B0D12" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M40 -36 C28 -54 -42 -58 -42 -26 C-42 2 42 -2 42 28 C42 60 -32 60 -44 38 M0 -70 V70"/>
+</g></svg>
