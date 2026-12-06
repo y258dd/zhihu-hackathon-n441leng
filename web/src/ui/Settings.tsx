@@ -102,7 +102,7 @@ export function parseRiskRules(input: unknown): Rule[] | null {
   return rules.length ? rules : null;
 }
 
-interface Form {
+export interface RuleForm {
   margin: string;
   safety: string;
   cost: string;
@@ -110,7 +110,7 @@ interface Form {
   surcharge: string;
 }
 
-function toForm(rules: CompanyRules): Form {
+export function toForm(rules: CompanyRules): RuleForm {
   return {
     margin: String(Number((rules.targetGrossMargin * 100).toFixed(2))),
     safety: String(Number((rules.fxSafetyMargin * 100).toFixed(2))),
@@ -124,7 +124,7 @@ function toForm(rules: CompanyRules): Form {
   };
 }
 
-function parseForm(form: Form): CompanyRules | string {
+export function parseForm(form: RuleForm): CompanyRules | string {
   const margin = Number(form.margin);
   const safety = Number(form.safety);
   const cost = Number(form.cost);
@@ -150,6 +150,75 @@ function parseForm(form: Form): CompanyRules | string {
   };
 }
 
+/** 报价参数表单：设置抽屉和第 3 步「换算条件」共用同一套字段和校验。 */
+export function CompanyRuleFields({
+  form,
+  onChange,
+}: {
+  form: RuleForm;
+  onChange: (key: keyof RuleForm, value: string) => void;
+}) {
+  return (
+    <>
+      <label className="settings-field">
+        <span>目标毛利率（%）</span>
+        <input
+          type="number"
+          step="0.1"
+          min="0.1"
+          max="99.9"
+          value={form.margin}
+          onChange={(event) => onChange("margin", event.target.value)}
+        />
+      </label>
+      <label className="settings-field">
+        <span>汇率安全垫（%）</span>
+        <input
+          type="number"
+          step="0.1"
+          min="0"
+          max="99"
+          value={form.safety}
+          onChange={(event) => onChange("safety", event.target.value)}
+        />
+      </label>
+      <label className="settings-field">
+        <span>出口环节费用（元/件）</span>
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          value={form.cost}
+          onChange={(event) => onChange("cost", event.target.value)}
+        />
+      </label>
+      <label className="settings-field">
+        <span>小单阈值（件，可空）</span>
+        <input
+          type="number"
+          step="1"
+          min="0"
+          placeholder="低于这个数量加收"
+          value={form.threshold}
+          onChange={(event) => onChange("threshold", event.target.value)}
+        />
+      </label>
+      <label className="settings-field">
+        <span>小单附加（%，可空）</span>
+        <input
+          type="number"
+          step="0.1"
+          min="0"
+          max="99"
+          placeholder="空着表示不加收"
+          value={form.surcharge}
+          onChange={(event) => onChange("surcharge", event.target.value)}
+        />
+      </label>
+    </>
+  );
+}
+
 export function Settings({
   open,
   company,
@@ -165,7 +234,7 @@ export function Settings({
   onSave: (company: CompanyRules, riskRules: Rule[], disabled: string[]) => void;
   onClose: () => void;
 }) {
-  const [form, setForm] = useState<Form>(() => toForm(company));
+  const [form, setForm] = useState<RuleForm>(() => toForm(company));
   const [text, setText] = useState(() => JSON.stringify(company, null, 2));
   const [riskText, setRiskText] = useState(() =>
     JSON.stringify(riskRules, null, 2),
@@ -188,7 +257,7 @@ export function Settings({
 
   if (!open) return null;
 
-  const set = (key: keyof Form, value: string) =>
+  const set = (key: keyof RuleForm, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
 
   function toggle(id: string, enabled: boolean) {
@@ -267,61 +336,7 @@ export function Settings({
 
                 <section>
           <h3>报价参数</h3>
-          <label className="settings-field">
-            <span>目标毛利率（%）</span>
-            <input
-              type="number"
-              step="0.1"
-              min="0.1"
-              max="99.9"
-              value={form.margin}
-              onChange={(event) => set("margin", event.target.value)}
-            />
-          </label>
-          <label className="settings-field">
-            <span>汇率安全垫（%）</span>
-            <input
-              type="number"
-              step="0.1"
-              min="0"
-              max="99"
-              value={form.safety}
-              onChange={(event) => set("safety", event.target.value)}
-            />
-          </label>
-          <label className="settings-field">
-            <span>出口环节费用（元/件）</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.cost}
-              onChange={(event) => set("cost", event.target.value)}
-            />
-          </label>
-          <label className="settings-field">
-            <span>小单阈值（件，可空）</span>
-            <input
-              type="number"
-              step="1"
-              min="0"
-              placeholder="低于这个数量加收"
-              value={form.threshold}
-              onChange={(event) => set("threshold", event.target.value)}
-            />
-          </label>
-          <label className="settings-field">
-            <span>小单附加（%，可空）</span>
-            <input
-              type="number"
-              step="0.1"
-              min="0"
-              max="99"
-              placeholder="空着表示不加收"
-              value={form.surcharge}
-              onChange={(event) => set("surcharge", event.target.value)}
-            />
-          </label>
+          <CompanyRuleFields form={form} onChange={set} />
           <div className="row-actions">
             <button
               className="btn"

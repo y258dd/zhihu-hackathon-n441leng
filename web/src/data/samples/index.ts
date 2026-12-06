@@ -67,6 +67,20 @@ export const SEMANTIC_SAMPLES: readonly SemanticSample[] = [
     factoryRaw: '含税出厂价 3.20 元/个，50000 个以上，增值税率 13%，不含运费。',
   },
   {
+    id: 'led-panel-vi',
+    label: '越南语 · 同一款灯具询盘',
+    kind: 'whatsapp',
+    raw: 'Xin chào, chúng tôi cần báo giá 5000 cái đèn LED panel 600x600, 40W, CRI>80. Giao FOB Hồ Chí Minh, trước cuối tháng 3. Có CE không? Thanh toán 30% T/T.',
+    factoryRaw: ledFactoryRaw,
+  },
+  {
+    id: 'purifiers-es',
+    label: '西班牙语 · 空气净化器',
+    kind: 'whatsapp',
+    raw: 'Hola, necesito cotización para 1200 unidades de purificadores de aire, 220V, CIF Hamburg. Entrega antes del 15 de abril. Pago: 30% T/T. Necesitamos CE y RoHS.',
+    factoryRaw: '含税出厂价 180 元一台，1000 台以上这个价，13% 增值税，运费另计。',
+  },
+  {
     id: 'factory-led',
     label: '微信工厂报价 · 含税、阶梯价、运费',
     kind: 'factory',

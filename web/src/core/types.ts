@@ -49,10 +49,13 @@ export interface InquiryFields {
   compliance: Traced<string[]> | null;
 }
 
+/** 询盘语言。买家可能用母语发询盘，规则层先认得出是哪一门，再决定要不要人工复核。 */
+export type InquiryLang = 'en' | 'zh' | 'mixed' | 'vi' | 'es' | 'ar' | 'other';
+
 export interface Inquiry {
   id: string;
   rawText: string;
-  lang: 'en' | 'zh' | 'mixed';
+  lang: InquiryLang;
   fields: InquiryFields;
   /** 系统判定的缺失项 —— 这是"我们敢说不知道"的地方 */
   missing: MissingField[];

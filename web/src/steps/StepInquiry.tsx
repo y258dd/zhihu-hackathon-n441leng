@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { extractInquiryWithStatus } from "../core/extract";
 import { createBackendModel } from "../core/model";
 import { detectCountry } from "../core/rules";
-import type { Inquiry, InquiryFields } from "../core/types";
+import type { Inquiry, InquiryFields, InquiryLang } from "../core/types";
 import { DESTINATION_PROFILES } from "../data/landedCost";
 import { SEMANTIC_SAMPLES } from "../data/samples";
 import { FIELD_HINTS, FIELD_LABELS, parseInquiryInput } from "../ui/edit";
@@ -20,6 +20,17 @@ const ORDER: (keyof InquiryFields)[] = [
   "compliance",
 ];
 const INCOTERMS = ["FOB", "CIF", "CFR", "EXW", "DDP", "unknown"] as const;
+
+// 询盘可以是任何语言；这里只负责告诉用户「这段是哪种话」，方便判断要不要人工核。
+const LANG_LABELS: Record<InquiryLang, string> = {
+  en: "英文",
+  zh: "中文",
+  mixed: "中英混杂",
+  vi: "越南语",
+  es: "西班牙语",
+  ar: "阿拉伯语",
+  other: "其他语言",
+};
 
 const EXAMPLE_INQUIRY = SEMANTIC_SAMPLES[0]?.raw ?? "";
 
@@ -164,7 +175,10 @@ export function StepInquiry({
       {inquiry ? (
         <div className="result">
           <div className="result-head">
-            <h2>识别结果</h2>
+            <h2>
+              识别结果
+              <em className="chip">{LANG_LABELS[inquiry.lang]}</em>
+            </h2>
             <ExtractionBadge status={lastStatus} ms={tookMs} busy={busy} />
           </div>
           <div className="field-rows">

@@ -337,6 +337,11 @@ textarea {
   margin: 0;
 }
 
+.result-head h2 .chip {
+  margin-left: 8px;
+  vertical-align: 2px;
+}
+
 .field-row {
   display: grid;
   grid-template-columns: 160px 1fr 76px;
@@ -531,6 +536,45 @@ textarea {
   color: var(--muted);
 }
 
+.sheet-parties .party {
+  position: relative;
+}
+
+.sheet-parties .party-edit-btn {
+  margin-left: 8px;
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+  vertical-align: 1px;
+}
+
+.party-edit {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  left: 0;
+  margin-top: 8px;
+  width: 280px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+.party-edit input {
+  width: 100%;
+  font-size: 12px;
+}
+
+.party-edit .row-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .lines,
 .calc {
   width: 100%;
@@ -574,6 +618,12 @@ textarea {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* 表头也要跟数字列一样靠右，否则「单价 / 金额」标题压在左边线上 */
+.lines th.num,
+.calc th.num {
+  text-align: right;
 }
 
 .calc code {
@@ -2020,6 +2070,25 @@ a:hover { color: var(--ink-strong); text-decoration-color: currentColor; }
   background: var(--surface-soft);
 }
 .rules-read dt { font-size: 11px; color: var(--muted); }
+
+/* 第 3 步：公司内规就地编辑 */
+.rules-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.rules-head .hint { margin: 12px 0; }
+.rules-edit {
+  margin-top: 12px;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+.rules-edit .settings-field { border-bottom-color: var(--line); }
+.rules-edit .settings-field input { background: var(--surface); }
+
 .rules-read dd {
   margin: 4px 0 0;
   font-size: 14px;

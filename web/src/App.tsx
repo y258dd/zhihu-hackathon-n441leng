@@ -17,6 +17,24 @@ import { TracePanel, type Selection } from "./ui/Trace";
 const THEME_KEY = "crosscraft.theme.v1";
 const STORAGE_KEY = "crosscraft.companyRules.v1";
 const RISK_KEY = "crosscraft.riskRules.v1";
+const BUYER_KEY = "crosscraft.buyer.v1";
+
+// 报价单上的买家信息：询盘里通常没有，只能人工补。空着就显示 To be confirmed。
+export type BuyerInfo = { name: string; detail: string };
+
+function loadBuyer(): BuyerInfo {
+  try {
+    const raw = window.localStorage.getItem(BUYER_KEY);
+    if (!raw) return { name: "", detail: "" };
+    const parsed = JSON.parse(raw) as Partial<BuyerInfo>;
+    return {
+      name: typeof parsed.name === "string" ? parsed.name : "",
+      detail: typeof parsed.detail === "string" ? parsed.detail : "",
+    };
+  } catch {
+    return { name: "", detail: "" };
+  }
+}
 
 function loadCompanyRules(): CompanyRules {
   try {
@@ -72,6 +90,7 @@ export default function App() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [error, setError] = useState("");
   const [companyRules, setCompanyRules] = useState<CompanyRules>(loadCompanyRules);
+  const [buyer, setBuyer] = useState<BuyerInfo>(loadBuyer);
   const [riskState, setRiskState] = useState(loadRiskState);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(loadTheme);
@@ -85,15 +104,31 @@ export default function App() {
     }
   }, [theme]);
 
+  function saveBuyer(next: BuyerInfo) {
+    setBuyer(next);
+    try {
+      window.localStorage.setItem(BUYER_KEY, JSON.stringify(next));
+    } catch {
+      // 浏览器不让存就只在本次会话生效
+    }
+  }
+
+  function applyCompanyRules(next: CompanyRules) {    setCompanyRules(next);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // 浏览器不让存就只在本次会话生效
+    }
+  }
+
   function saveSettings(
     company: CompanyRules,
     riskRules: Rule[],
     disabled: string[],
   ) {
-    setCompanyRules(company);
+    applyCompanyRules(company);
     setRiskState({ rules: riskRules, disabled });
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(company));
       window.localStorage.setItem(
         RISK_KEY,
         JSON.stringify({ rules: riskRules, disabled }),
@@ -214,6 +249,7 @@ export default function App() {
             value={conditions}
             rules={companyRules}
             onChange={setConditions}
+            onRulesChange={applyCompanyRules}
             onNext={() => go(4)}
             onBack={() => go(2)}
           />
@@ -226,6 +262,8 @@ export default function App() {
             rules={companyRules}
             rulebook={activeRiskRules}
             conditions={conditions}
+            buyer={buyer}
+            onBuyer={saveBuyer}
             onVariant={(variant) => setConditions({ ...conditions, variant })}
             onJump={go}
             onInspect={setSelection}

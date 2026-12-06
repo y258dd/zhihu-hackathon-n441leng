@@ -26,6 +26,8 @@ export function StepPreview({
   rules,
   rulebook,
   conditions,
+  buyer,
+  onBuyer,
   onVariant,
   onJump,
   onInspect,
@@ -35,6 +37,8 @@ export function StepPreview({
   rules: CompanyRules;
   rulebook: Rule[];
   conditions: { fxRate: string; variant: "hk" | "sz" };
+  buyer: { name: string; detail: string };
+  onBuyer: (buyer: { name: string; detail: string }) => void;
   onVariant: (variant: "hk" | "sz") => void;
   onJump: (step: Step) => void;
   onInspect: Inspect;
@@ -47,6 +51,10 @@ export function StepPreview({
   const [polishMs, setPolishMs] = useState<number | null>(null);
   const polishingSecs = useElapsed(polishing);
   const [polishError, setPolishError] = useState("");
+  // 买家信息询盘里基本没有，报价单默认 To be confirmed，这里允许人工补。
+  const [buyerOpen, setBuyerOpen] = useState(false);
+  const [buyerName, setBuyerName] = useState(buyer.name);
+  const [buyerDetail, setBuyerDetail] = useState(buyer.detail);
   const sheetRef = useRef<HTMLElement>(null);
   const rate = Number(conditions.fxRate);
   const qtyItem = inquiry?.fields.qty;
@@ -238,10 +246,52 @@ export function StepPreview({
             <strong>CrossTrade Trading Co., Ltd</strong>
             <small>Shenzhen, Guangdong Province, China · sales@crosstrade.example</small>
           </div>
-          <div>
-            <span>Buyer</span>
-            <strong>To be confirmed</strong>
-            <small>Company name and address as per the inquiry.</small>
+          <div className="party">
+            <span>
+              Buyer
+              <button
+                className="link party-edit-btn no-export"
+                type="button"
+                onClick={() => {
+                  setBuyerName(buyer.name);
+                  setBuyerDetail(buyer.detail);
+                  setBuyerOpen(true);
+                }}
+              >
+                编辑
+              </button>
+            </span>
+            <strong>{buyer.name || "To be confirmed"}</strong>
+            <small>{buyer.detail || "Company name and address as per the inquiry."}</small>
+            {buyerOpen && (
+              <div className="party-edit no-export">
+                <input
+                  value={buyerName}
+                  placeholder="Buyer company name"
+                  onChange={(event) => setBuyerName(event.target.value)}
+                />
+                <input
+                  value={buyerDetail}
+                  placeholder="Address / contact"
+                  onChange={(event) => setBuyerDetail(event.target.value)}
+                />
+                <div className="row-actions">
+                  <button
+                    className="btn btn-primary"
+                    type="button"
+                    onClick={() => {
+                      onBuyer({ name: buyerName.trim(), detail: buyerDetail.trim() });
+                      setBuyerOpen(false);
+                    }}
+                  >
+                    保存
+                  </button>
+                  <button className="link" type="button" onClick={() => setBuyerOpen(false)}>
+                    取消
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -317,14 +367,14 @@ export function StepPreview({
                 className={conditions.variant === "hk" ? "on" : ""}
                 onClick={() => onVariant("hk")}
               >
-                港版 · 正式商务
+                正式
               </button>
               <button
                 type="button"
                 className={conditions.variant === "sz" ? "on" : ""}
                 onClick={() => onVariant("sz")}
               >
-                深版 · 直接简洁
+                简洁
               </button>
             </div>
             <button className="btn btn-sm" type="button" onClick={copyDraft}>

@@ -89,7 +89,7 @@ test('主演示离线跑通询盘 → 换算 → 风险 → 双语草稿，每�
 });
 
 test('样例覆盖中文、混杂、缺失字段、超小订单和大单', async () => {
-  assert.equal(SEMANTIC_SAMPLES.length, 10);
+  assert.equal(SEMANTIC_SAMPLES.length, 12);
   for (const [id, lang, product, qty] of [
     ['cups-wechat', 'zh', '不锈钢水杯', 800],
     ['chairs-mixed', 'mixed', 'folding chairs', 2500],

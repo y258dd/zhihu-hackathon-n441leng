@@ -33,7 +33,7 @@ const EXPORT_STYLE = `
   .lines th { text-align: left; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
     color: #6b7a8c; border-bottom: 1px solid #d9d4c8; padding: 6px 8px; }
   .lines td { border-bottom: 1px solid #ece8dd; padding: 10px 8px; vertical-align: top; }
-  .lines .num { text-align: right; white-space: nowrap; }
+  .lines .num, .lines th.num { text-align: right; white-space: nowrap; }
   .lines small { display: block; color: #6b7a8c; margin-top: 2px; }
   .terms { display: grid; gap: 6px; margin: 18px 0 0; }
   .terms div { display: flex; gap: 12px; }
@@ -71,9 +71,12 @@ export function downloadBlob(name: string, blob: Blob): void {
 
 /** 把页面上那张报价单塞进 Word 版 HTML 并下载。 */
 export function exportWord(sheetEl: HTMLElement, quoteNo: string): void {
+  // 页面上有些控件（比如买家信息的编辑按钮和浮层）不该出现在单据里
+  const clone = sheetEl.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll(".no-export").forEach((node) => node.remove());
   downloadBlob(
     quotationFileName(quoteNo),
-    new Blob([wordDocumentHtml(sheetEl.outerHTML)], {
+    new Blob([wordDocumentHtml(clone.outerHTML)], {
       type: "application/msword",
     }),
   );

@@ -2,11 +2,14 @@
   "name": "kuazhitong-workbench",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node src/core/landedCost.test.ts && node src/core/quote.test.ts && node src/core/rules.test.ts && node src/core/polish.test.ts && node src/core/export.test.ts && node src/core/extract.test.ts && node src/ui/docRules.test.ts && node src/data/samples/semantic.test.ts && node src/core/compliance.test.ts"
+    "test": "node src/core/landedCost.test.ts && node src/core/quote.test.ts && node src/core/rules.test.ts && node src/core/polish.test.ts && node src/core/export.test.ts && node src/core/extract.test.ts && node src/ui/docRules.test.ts && node src/data/samples/semantic.test.ts && node src/core/multilang.test.ts && node src/core/compliance.test.ts"
   },
   "dependencies": {
     "react": "^18.3.1",
