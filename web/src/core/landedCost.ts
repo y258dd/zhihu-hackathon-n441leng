@@ -1,4 +1,4 @@
-import { FREIGHT_MODEL, LED_US_REFERENCE, SCFI_LANES, SCFI_SNAPSHOT } from '../data/landedCost.ts';
+import { DELIVERY_MODEL, FREIGHT_MODEL, LED_US_REFERENCE, SCFI_LANES, SCFI_SNAPSHOT, type DestinationProfile } from '../data/landedCost.ts';
 
 export type Lane = keyof typeof SCFI_LANES;
 interface Range { min: number; max: number }
@@ -40,6 +40,57 @@ export function estimateLanded(goodsUsd: number, freight: Range, duty: number, v
   fraction(vat, '增值税率');
   const total = (ocean: number) => (goodsUsd + ocean) * (1 + duty) * (1 + vat);
   return { min: total(freight.min), max: total(freight.max) };
+}
+
+export interface DeliveryEstimate {
+  totalDays: number;
+  feasible: boolean;
+  blockers: string[];
+  note: string;
+}
+
+/**
+ * 交期可行性：生产 + 目的地强制认证排期（取最大中位）+ 海运天数中位。
+ * 只回答"按行业排期和公开船期，这条档期够不够"，不承诺船公司舱位。
+ */
+export function estimateDelivery(input: {
+  requestedDays: number;
+  productionDays: number;
+  lane: Lane;
+  destination: DestinationProfile;
+}): DeliveryEstimate {
+  const requestedDays = nonnegative(input.requestedDays, '客户要求交期');
+  if (requestedDays === 0) throw new Error('请填写客户要求交期（天）。');
+  const productionDays = nonnegative(input.productionDays, '生产周期');
+  const sea = DELIVERY_MODEL[input.lane];
+  const certs = (input.destination.certifications ?? []).filter((cert) => cert.mandatory);
+  const certDays = certs.length === 0 ? 0 : Math.max(...certs.map((cert) => cert.leadTimeDays));
+  const totalDays = productionDays + certDays + sea.median;
+  const blockers: string[] = [];
+
+  if (totalDays > requestedDays) {
+    const gap = totalDays - requestedDays;
+    const biting = certs.filter((cert) => productionDays + cert.leadTimeDays + sea.min > requestedDays);
+    for (const cert of biting) {
+      blockers.push(`客户要求 ${requestedDays} 天，但 ${cert.name} 排期约 ${cert.leadTimeDays} 天，仅认证一项就已压满档期。`);
+    }
+    if (blockers.length === 0) {
+      const fastest = productionDays + certDays + sea.min;
+      blockers.push(fastest > requestedDays
+        ? `按中位估算超出 ${gap} 天；即使按最短海运 ${sea.min} 天，总时长仍为 ${fastest} 天，还需 ${fastest - requestedDays} 天。`
+        : `按中位估算超出 ${gap} 天；若按最短海运 ${sea.min} 天可压到 ${fastest} 天，仍需客户给足余量。`);
+    }
+  }
+
+  const parts = [
+    `生产 ${productionDays} 天`,
+    certDays > 0 ? `认证排期 ${certDays} 天` : null,
+    `海运中位 ${sea.median} 天（区间 ${sea.min}–${sea.max} 天）`,
+  ].filter(Boolean);
+  const note = `总时长按 ${parts.join(' + ')} 估算，不含清关与末端配送。${sea.note}`
+    + (certDays === 0 ? ' 目的地认证排期未收录，总时长只含生产与海运。' : ' 认证排期为行业中位，实际以认证机构报价为准。');
+
+  return { totalDays, feasible: totalDays <= requestedDays, blockers, note };
 }
 
 export interface PriceBand {

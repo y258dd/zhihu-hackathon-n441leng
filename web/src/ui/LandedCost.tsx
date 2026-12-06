@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { estimateFreight, estimateLanded, ledPriceBand, type Lane } from '../core/landedCost';
+import { estimateDelivery, estimateFreight, estimateLanded, ledPriceBand, type Lane } from '../core/landedCost';
 import type { QuoteSheet } from '../core/types';
-import { DESTINATION_PROFILES, FREIGHT_MODEL, LED_US_REFERENCE as led, SCFI_LANES, SCFI_SNAPSHOT } from '../data/landedCost';
+import { DESTINATION_PROFILES, FREIGHT_MODEL, LED_US_REFERENCE as led, SCFI_LANES, SCFI_SNAPSHOT, type DestinationProfile } from '../data/landedCost';
 
 const usd = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const range = (r: { min: number; max: number }) => r.min === r.max ? usd(r.min) : usd(r.min) + ' – ' + usd(r.max);
@@ -12,7 +12,7 @@ function NumberField({ label, initial = '', onValue }: {
   const [edited, setEdited] = useState(false);
   return <label className="field-row"><span>{label}</span><input type="number" step="any" min="0"
     defaultValue={initial} onChange={e => { setEdited(true); onValue(e.target.validity.badInput ? '无效' : e.target.value); }} />
-    <small>{edited || !initial ? '用户填写' : '演示假设'}</small></label>;
+    <span className="src">{edited || !initial ? '用户填写' : '演示假设'}</span></label>;
 }
 
 function attempt<T,>(calculate: () => T) {
@@ -20,8 +20,8 @@ function attempt<T,>(calculate: () => T) {
   catch (error) { return { error: error instanceof Error ? error.message : '请检查输入。' }; }
 }
 
-export function LandedCost({ sheet, fx, demo }: { sheet: QuoteSheet; fx: number; demo: boolean }) {
-  const [country, setCountry] = useState(demo ? 'US' : '');
+export function LandedCost({ sheet, fx, demo, destination }: { sheet: QuoteSheet; fx: number; demo: boolean; destination?: string | null }) {
+  const [country, setCountry] = useState(demo ? 'US' : (destination ?? ''));
   const [lane, setLane] = useState<Lane | ''>(demo ? 'USWC' : '');
   const [weight, setWeight] = useState(demo ? String(sheet.qty * led.kgPerPiece) : '');
   const [volume, setVolume] = useState(demo ? String(sheet.qty * led.cbmPerPiece) : '');
@@ -38,12 +38,13 @@ export function LandedCost({ sheet, fx, demo }: { sheet: QuoteSheet; fx: number;
     <NumberField label="整票毛重（kg）" initial={weight} onValue={setWeight} />
     <NumberField label="整票体积（m³）" initial={volume} onValue={setVolume} />
     {profile && lane && <RouteCost key={country + lane} {...{ sheet, lane, weight, volume }} vat={profile.vat?.rate}
-      demo={demo && country === 'US'} fx={fx} />}
+      profile={profile} demo={demo && country === 'US'} fx={fx} />}
   </details>;
 }
 
-function RouteCost({ sheet, lane, weight, volume, vat, demo, fx }: {
-  sheet: QuoteSheet; lane: Lane; weight: string; volume: string; vat?: number; demo: boolean; fx: number;
+function RouteCost({ sheet, lane, weight, volume, vat, profile, demo, fx }: {
+  sheet: QuoteSheet; lane: Lane; weight: string; volume: string; vat?: number;
+  profile: DestinationProfile; demo: boolean; fx: number;
 }) {
   const [manual, setManual] = useState('');
   const [duty, setDuty] = useState('');
@@ -61,8 +62,30 @@ function RouteCost({ sheet, lane, weight, volume, vat, demo, fx }: {
       <p>（报价单 FOB 货值 + 海运费）×（1 + 关税率）×（1 + 标准 VAT 率）。{duty === '' && '关税待核，未计入。'}{vat === undefined && '全国统一 VAT 缺项，地方税费待核。'}保险、港杂及末端配送另计。</p>
     </details>}
     {total?.error && <p role="status">{total.error}</p>}
+    <Delivery lane={lane} profile={profile} demo={demo} />
     {demo ? <MarketBand sheet={sheet} fx={fx} /> : <p>此产品与目的国组合暂无可核对的市场价格带。</p>}
   </>;
+}
+
+function Delivery({ lane, profile, demo }: { lane: Lane; profile: DestinationProfile; demo: boolean }) {
+  const [requested, setRequested] = useState(demo ? '60' : '');
+  const [production, setProduction] = useState('15');
+  const result = attempt(() => estimateDelivery({
+    requestedDays: Number(requested), productionDays: Number(production), lane, destination: profile,
+  }));
+  const certs = (profile.certifications ?? []).filter(c => c.mandatory);
+  return <details className="delivery"><summary>交期可行性（参考）</summary>
+    <p>按生产周期 + 目的地强制认证排期 + 海运天数中位估算。清关与末端配送不计。</p>
+    <NumberField label="客户要求交期（天）" onValue={setRequested} />
+    <NumberField label="生产周期（天）" initial={production} onValue={setProduction} />
+    {certs.length > 0 && <p>强制认证 · {certs.map(c => `${c.name} 排期约 ${c.leadTimeDays} 天`).join('；')}
+      　<small>行业中位，波动见 <a href={certs[0].source}>来源</a></small></p>}
+    {result.value ? <details open><summary>估算总时长 {result.value.totalDays} 天 · {result.value.feasible ? '可满足' : '存在缺口'}</summary>
+      {result.value.blockers.length > 0 && <ul>{result.value.blockers.map((b, i) => <li key={i}>{b}</li>)}</ul>}
+      <p>{result.value.note}</p>
+      <p><small>{new URL(profile.source).hostname} 税费口径；认证排期为行业中位估算，须按认证机构报价复核。</small></p>
+    </details> : <p role="status">{result.error}</p>}
+  </details>;
 }
 
 function MarketBand({ sheet, fx }: { sheet: QuoteSheet; fx: number }) {

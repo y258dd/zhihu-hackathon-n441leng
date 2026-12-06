@@ -57,7 +57,34 @@ test('SCFI 快照标明日期及来源，只接受带箱型单位的正数运价
   }
 });
 
-import { estimateFreight, estimateLanded, ledPriceBand } from './landedCost.ts';
+import { estimateDelivery, estimateFreight, estimateLanded, ledPriceBand } from './landedCost.ts';
+
+test('交期估算：生产 + 认证排期 + 海运中位，不可行时列具体阻塞项', () => {
+  const us = DESTINATION_PROFILES.find((p) => p.code === 'US')!;
+  const de = DESTINATION_PROFILES.find((p) => p.code === 'DE')!;
+  assert.equal(us.certifications?.[0]?.name, 'FCC SDoC（EMC）');
+  assert.equal(de.certifications?.[0]?.name, 'CE（LVD/EMC）');
+
+  const tight = estimateDelivery({ requestedDays: 45, productionDays: 15, lane: 'USWC', destination: us });
+  assert.equal(tight.totalDays, 15 + 21 + 16);
+  assert.equal(tight.feasible, false);
+  assert.ok(tight.blockers.some((b) => b.includes('FCC SDoC')));
+
+  const ok = estimateDelivery({ requestedDays: 90, productionDays: 15, lane: 'USWC', destination: us });
+  assert.equal(ok.feasible, true);
+  assert.deepEqual(ok.blockers, []);
+
+  const eu = estimateDelivery({ requestedDays: 120, productionDays: 15, lane: 'EU', destination: de });
+  assert.equal(eu.totalDays, 15 + 28 + 35);
+
+  const noCert = estimateDelivery({ requestedDays: 60, productionDays: 15, lane: 'USWC', destination: { ...us, certifications: [] } });
+  assert.equal(noCert.totalDays, 15 + 16);
+  assert.match(noCert.note, /认证排期未收录/);
+
+  assert.throws(() => estimateDelivery({ requestedDays: -1, productionDays: 15, lane: 'USWC', destination: us }));
+  assert.throws(() => estimateDelivery({ requestedDays: NaN, productionDays: 15, lane: 'USWC', destination: us }));
+  assert.throws(() => estimateDelivery({ requestedDays: 60, productionDays: -5, lane: 'USWC', destination: us }));
+});
 
 test('海运模型同时考虑毛重和材积，按整箱快照折算上下界', () => {
   const base = { weightKg: 1000, volumeCbm: 28, lane: 'USWC', mode: 'sea' } as const;

@@ -88,3 +88,25 @@ test('规则库每条都有来源字段（哪怕是"待核实"）', () => {
     assert.ok(rule.source.retrievedAt.length > 0, `${rule.id} 缺抓取时间`);
   }
 });
+
+test('条款误读：押金金额、CIF 税费责任、无上限罚金各出 needs-confirm', () => {
+  const clause: Inquiry = {
+    ...inq,
+    rawText: 'We need 5000 pcs LED panel light. Deposit USD 5,000 is required. Please quote CIF Jeddah. Late delivery penalty 5% per week without cap.',
+    fields: { ...inq.fields, incoterm: traced('CIF', { kind: 'source', docId: 'inq-1', start: 70, end: 73 }) },
+  };
+  const r = checkRisks(clause, rules);
+  const ids = new Set(r.checks.map((c) => ('rule' in c ? c.rule.id : `NC:${c.topic}`)));
+  for (const id of ['clause.amount-not-unit-price', 'clause.tax-responsibility', 'clause.penalty-uncapped']) {
+    assert.ok(ids.has(id), id);
+    assert.equal(r.checks.find((c) => 'rule' in c && c.rule.id === id)?.status, 'needs-confirm', id);
+  }
+  const penalty = r.checks.find((c) => c.status === 'needs-confirm' && c.rule.id === 'clause.penalty-uncapped');
+  assert.ok(penalty);
+  assert.match((penalty as { note: string }).note, /5%/);
+});
+
+test('正常询盘不误报条款规则', () => {
+  const ids = checkRisks(inq, rules).checks.map((c) => ('rule' in c ? c.rule.id : ''));
+  assert.ok(!ids.some((id) => id.startsWith('clause.')), 'FOB 正常询盘不应命中条款误读规则');
+});

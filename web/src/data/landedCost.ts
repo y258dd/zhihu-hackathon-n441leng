@@ -1,3 +1,12 @@
+export interface CertificationSchedule {
+  name: string;
+  mandatory: boolean;
+  /** 行业排期中位（天），波动范围见 note */
+  leadTimeDays: number;
+  note: string;
+  source: string;
+}
+
 export interface DestinationProfile {
   code: string;
   name: string;
@@ -7,6 +16,8 @@ export interface DestinationProfile {
   vat: { rate: number; name: string; note: string } | null;
   importDutyHint: string;
   compliance: string[];
+  /** 目的国强制认证及行业排期。未收录的国家不填，交期估算会明确说明。 */
+  certifications?: CertificationSchedule[];
   source: string;
   checkedAt: string;
   guidanceSource?: string;
@@ -24,12 +35,29 @@ const euCeSource = 'https://europa.eu/youreurope/business/product-rules-complian
 const euDutyHint = '按欧盟 TARIC 核对商品编码、原产地及适用贸易措施。';
 const euCompliance = ['CE（仅适用产品）', '按品类核对标签与技术文件'];
 
+const ceCert: CertificationSchedule = {
+  name: 'CE（LVD/EMC）', mandatory: true, leadTimeDays: 28,
+  note: '行业排期约 3–6 周，平均约 24 天；灯具类需 EN 60598 等安规与 EMC 测试。',
+  source: 'https://topchinasourcing.com/ce-vs-ukca-marking-for-china-imports-2026-cost-and-timeline/',
+};
+const fccCert: CertificationSchedule = {
+  name: 'FCC SDoC（EMC）', mandatory: true, leadTimeDays: 21,
+  note: '行业排期约 2–4 周；普通非射频设备（含 LED 灯具）走 SDoC 路径。',
+  source: 'https://www.cblueasia.com/index.php/xingyexinwen/10035.html',
+};
+const ukcaCert: CertificationSchedule = {
+  name: 'UKCA', mandatory: true, leadTimeDays: 28,
+  note: '行业排期约 3–6 周，平均约 24 天；多数品类测试数据可与 CE 共用。',
+  source: 'https://topchinasourcing.com/ce-vs-ukca-marking-for-china-imports-2026-cost-and-timeline/',
+};
+
 function euDestination(code: string, name: string, nameEn: string, rate: number): DestinationProfile {
   return {
     code, name, nameEn, currency: 'EUR',
     vat: { rate, name: 'VAT', note: '标准税率。部分商品和特殊税区适用不同税率。' },
     importDutyHint: euDutyHint,
     compliance: [...euCompliance],
+    certifications: [ceCert],
     source: euVatSource,
     checkedAt,
     guidanceSource: euCeSource,
@@ -41,6 +69,7 @@ export const DESTINATION_PROFILES: readonly DestinationProfile[] = [
     code: 'US', name: '美国', nameEn: 'United States', currency: 'USD', vat: null,
     importDutyHint: '美国无联邦 VAT。州和地方销售税按辖区及交易情形确认。进口按 HTSUS 编码和原产地核对关税与适用的附加税。',
     compliance: ['FCC 设备授权（仅适用的射频设备）'],
+    certifications: [fccCert],
     source: 'https://www.usa.gov/state-taxes',
     guidanceSource: 'https://www.govinfo.gov/content/pkg/CFR-2025-title47-vol1/pdf/CFR-2025-title47-vol1-part2-subpartJ.pdf',
     checkedAt,
@@ -66,6 +95,7 @@ export const DESTINATION_PROFILES: readonly DestinationProfile[] = [
     vat: { rate: 0.20, name: 'VAT', note: '标准税率。部分商品适用低税率、零税率或免税。' },
     importDutyHint: '按 UK Trade Tariff 核对商品编码、原产地、关税及措施。北爱尔兰按适用规则另核。',
     compliance: ['按品类和销售地区核对 UKCA、CE 或 CE+UKNI 的适用条件'],
+    certifications: [ukcaCert],
     source: 'https://www.gov.uk/vat-rates',
     guidanceSource: 'https://www.gov.uk/guidance/placing-ukca-or-ce-marked-products-on-the-market-in-great-britain',
     checkedAt,
@@ -204,3 +234,17 @@ export const LED_US_REFERENCE = {
   // 用于体验报价流程的情景假设，须由用户按装箱单、渠道协议和税则更新。
   kgPerPiece: 2, cbmPerPiece: 0.012, marginPct: 30, importPct: 10,
 } as const;
+
+/** 各航线的海上航行天数区间与中位。不含起运港操作、清关和末端配送。 */
+export const DELIVERY_MODEL: Record<'USWC' | 'USEC' | 'EU' | 'SEA', {
+  min: number; max: number; median: number; note: string; source: string;
+}> = {
+  USWC: { min: 14, max: 18, median: 16, note: '中国至美西基本港普船海上航行时间；全程（含两端操作）约 20–30 天。',
+    source: 'https://www.amassfreight.com/journalism/info/?id=20,933' },
+  USEC: { min: 25, max: 30, median: 28, note: '中国至美东基本港全海运（经巴拿马运河）海上时间；全程约 30–40 天。',
+    source: 'https://www.amassfreight.com/journalism/info/?id=20,933' },
+  EU: { min: 30, max: 45, median: 35, note: '中国至欧洲主要港口海上时间约 30–50 天，主流港口（英国/德国）约 35 天。',
+    source: 'https://m.pfcexpress.com/news/guojihaiyunouzhou.html' },
+  SEA: { min: 4, max: 10, median: 7, note: '中国至东南亚主要港口直航，华东/华南出发约 3–10 天；项目估算，须按货代船期复核。',
+    source: 'https://www.by56.com/news/54229.html' },
+};

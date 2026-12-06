@@ -49,6 +49,85 @@ export function detectCountry(text: string): string | null {
 /** 欧盟成员国集合（规则里 country 字段用 ['EU', ...] 表达"欧盟区"） */
 const EU = new Set(['DE', 'NL', 'FR', 'IT', 'ES', 'PL']);
 
+// ───────────────────── 条款误读检查（借关衡 BorderProof 思路） ─────────────────────
+// 这三条不是"制度条文"，是报价前必须先问清的口径；没有外部法规可引，来源如实标项目清单。
+
+const CLAUSE_RULES = {
+  amount: {
+    id: 'clause.amount-not-unit-price',
+    category: 'commercial',
+    title: '押金/补贴/罚金金额不是单价',
+    statement: '询盘里押金、运费补贴或违约罚金性质的金额，不能直接当作产品单价或整票货值。',
+    appliesTo: { always: true },
+    source: { name: '项目组报价审计清单（条款误读）', effectiveFrom: '2026-12-06', retrievedAt: '2026-12-06' },
+    confidence: 'medium',
+    requiresConfirmation: true,
+    askWho: '客户',
+  },
+  tax: {
+    id: 'clause.tax-responsibility',
+    category: 'incoterm',
+    title: 'DDP/CIF 下税费责任须书面约定',
+    statement: 'DDP 由卖方承担进口清关与税费；CIF 只含运费和保险，进口税费通常归买方。询盘未写明时不能默认。',
+    appliesTo: { incoterm: ['DDP', 'CIF'] },
+    source: { name: '项目组报价审计清单（条款误读）', effectiveFrom: '2026-12-06', retrievedAt: '2026-12-06' },
+    confidence: 'medium',
+    requiresConfirmation: true,
+    askWho: '客户',
+  },
+  penalty: {
+    id: 'clause.penalty-uncapped',
+    category: 'commercial',
+    title: '违约金/延误罚金须有封顶',
+    statement: '按周或按日计的高比例违约金若未约定累计上限，交期风险会失控，报价前必须谈拢计算基数和封顶。',
+    appliesTo: { always: true },
+    source: { name: '项目组报价审计清单（条款误读）', effectiveFrom: '2026-12-06', retrievedAt: '2026-12-06' },
+    confidence: 'medium',
+    requiresConfirmation: true,
+    askWho: '客户',
+  },
+} satisfies Record<string, Rule>;
+
+function needsConfirm(rule: Rule, note: string): RuleCheck {
+  return { status: 'needs-confirm', rule, note };
+}
+
+function clauseChecks(inq: Inquiry): RuleCheck[] {
+  const checks: RuleCheck[] = [];
+  const text = inq.rawText;
+
+  // 1) 押金/运费补贴/罚金金额 —— 出现在这些语境里的数字不能当单价
+  const amount = /(deposit|定金|押金|advance payment|预付款|subsidy|补贴|penalty|罚金|违约金|liquidated damages|late fee|延期费)[^。\n；;]{0,24}?((?:USD|US\$|RMB|CNY|HKD)?\s?\d[\d,.]*)/i.exec(text);
+  if (amount) {
+    checks.push(needsConfirm(CLAUSE_RULES.amount,
+      `原文出现「${amount[0].trim()}」：该金额是押金/补贴/罚金性质，不能当单价或整票货值。报价前确认口径。`));
+  }
+
+  // 2) DDP/CIF 税费责任未约定
+  const incoterm = inq.fields.incoterm?.value;
+  if ((incoterm === 'DDP' || incoterm === 'CIF')
+    && !/duty|tax|vat|关税|税费|进口税|清关|customs (?:duty|clearance|charges)|import (?:duty|charges|tax)/i.test(text)) {
+    checks.push(needsConfirm(CLAUSE_RULES.tax,
+      `${incoterm} 条款下询盘没有约定进口税费与清关责任由谁承担，报价前须书面确认。`));
+  }
+
+  // 3) 违约金/延误罚金异常：高比例、按周/日计、未见封顶
+  const penalty = /(penalty|罚金|违约金|late (?:fee|delivery|payment)|延误|逾期)[^。\n；;]{0,40}?(\d+(?:\.\d+)?)\s*%/i.exec(text);
+  if (penalty) {
+    const rate = Number(penalty[2]);
+    const period = /per\s+week|每周|weekly|per\s+day|每日|每天|daily/i.test(
+      text.slice(Math.max(0, penalty.index - 20), penalty.index + penalty[0].length + 30));
+    const uncapped = /no\s+cap|without\s+cap|无上限|未设上限|不设上限/i.test(text);
+    const capped = /(?:cap(?:ped)?\s*(?:at|of)?\s*\d|上限\s*(?:为|是)?\s*\d|不超过|maximum\s*\d|max\.?\s*\d)/i.test(text);
+    if (rate >= 3 && (uncapped || !capped)) {
+      checks.push(needsConfirm(CLAUSE_RULES.penalty,
+        `「${penalty[0].trim()}」：违约金按 ${rate}%${period ? ' 每周/每天' : ''}计且未见封顶约定，须在合同中约定累计上限与计算基数。`));
+    }
+  }
+
+  return checks;
+}
+
 function matches(rule: Rule, inq: Inquiry, country: string | null): boolean {
   const a = rule.appliesTo;
   if (a.always) return true;
@@ -98,6 +177,8 @@ export function checkRisks(inq: Inquiry, rules: Rule[]): RiskReport {
       checks.push({ status: 'ok', rule });
     }
   }
+
+  checks.push(...clauseChecks(inq));
 
   // 目的国没识别出来 —— 合规类判断整块失效，必须明说
   if (!country) {
