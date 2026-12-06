@@ -28,7 +28,7 @@ const compliancePattern = /\b(?:CE|RoHS|REACH|FCC|UL|UKCA|SGS|SABER|SASO|ISO\s*\
 const paymentPattern = /(?:\d+(?:\.\d+)?\s*%\s*(?:(?:T\s*\/\s*T|TT|telegraphic transfer|电汇)(?:\s+deposit)?|deposit|预付款?)|\b(?:T\s*\/\s*T|TT)\s*\d+\s*%|\bL\s*\/\s*C(?:\s+at\s+sight)?\b|即期信用证|信用证|电汇)/i;
 const balancePattern = /(?:\b(?:balance|remaining\s+(?:payment|amount))\s+(?:is\s+)?(?:due\s+|payable\s+)?(?:before|after|upon|against)|\b\d+\s*%\s*(?:T\s*\/\s*T|TT)?\s*(?:before|after|upon|against)|余款\s*(?:在|于)?\s*(?:发货|出货|装船|交货)[前后]|余款\s*(?:见|凭)|\bL\s*\/\s*C\s+at\s+sight\b|即期信用证|100\s*%\s*(?:T\s*\/\s*T|TT|预付|电汇|in advance))/i;
 const namedPlace = /\b(?:FOB|CIF|CFR|EXW|DDP)\b[ \t:：-]*((?=[^\s:：,，.;。；?!！？\n-])[^,，.;。；?!！？\n]+)/i;
-const explicitDestination = /(?:\b(?:destination(?:\s+(?:port|country))?|port\s+of\s+discharge)(?:\s*[:：]\s*|\s+)|\b(?:ship|deliver)\s+to\s+|(?:目的港|目的国|卸货港)\s*[:：为是]?\s*)([^,，.;。；?!！？\n]+)/i;
+const explicitDestination = /(?:\b(?:destination(?:\s+(?:port|country))?|port\s+of\s+discharge)(?:\s*[:：]\s*|\s+)|\b(?:ship|deliver)\s+to\s+|\b(?:to|into)\s+(?!\d)|(?:目的港|目的国|卸货港)\s*[:：为是]?\s*|(?:到|至|发往|运往|寄往|发到|运到|送到|运至|发至)\s*(?!\d))([^,，.;。；?!！？\n]+)/i;
 const explicitLoading = /(?:\b(?:port\s+of\s+loading|loading\s+port)\s*[:：]\s*|(?:装运港|起运港)\s*[:：为是]?\s*)([^,，.;。；?!！？\n]+)/i;
 
 const missingFields: Record<MissingField['field'], Omit<MissingField, 'field'>> = {
@@ -65,6 +65,15 @@ function shorten(raw: string, match: SourceMatch | null, stop: RegExp): SourceMa
   return index < 0 ? match : trimMatch(raw, match.start, match.start + index);
 }
 
+/** 自然语序目的地（到/至/发往…）只认像地点的短值，避免把「到货」「到 5000 件」当目的地。 */
+function destPlace(raw: string): SourceMatch | null {
+  const match = capture(raw, explicitDestination, 1);
+  if (!match) return null;
+  const text = match.text.trim();
+  if (text.length < 2 || /^(?:货|期|时|部|此|位|钱|了)$/.test(text) || /^\d/.test(text)) return null;
+  return match;
+}
+
 function fromSource<T>(docId: string, match: SourceMatch | null, value: (text: string) => T): Traced<T> | null {
   if (!match) return null;
   const { start, end, text } = match;
@@ -90,9 +99,13 @@ function countValue(text: string): number {
 
 function findQuantity(raw: string): SourceMatch | null {
   const matches = [...raw.matchAll(quantityPattern)];
-  const candidates = matches.length > 0 ? matches : [...raw.matchAll(
+  const all = matches.length > 0 ? matches : [...raw.matchAll(
     new RegExp(String.raw`(?:\b(?:qty|quantity)\s*[:=：]|数量\s*[:=：]?)\s*(${countAmount})(?!\d|[.,，．]\d)`, 'gi'),
   )];
+  // 包装规格里的数量（每箱 1 件 / 10 pcs per carton）不是订单数量。
+  const packed = /(?:每箱|每托|每包|每袋|每件|per\s+(?:carton|pallet|case|box|bag))\s*$/i;
+  const unpacked = all.filter((match) => !packed.test(raw.slice(Math.max(0, match.index - 18), match.index)));
+  const candidates = unpacked.length > 0 ? unpacked : all;
   const values = candidates.map((match) => match[1] ?? match[0]);
   if (!values.length || new Set(values.map(countValue)).size !== 1) return null;
 
@@ -146,9 +159,9 @@ function extractFields(raw: string, docId: string): InquiryFields {
     ? capture(raw, termPattern) : null;
   const named = term && capture(raw, namedPlace, 1);
   const place = named && !/\bor\b|或|\/|^(?:price|quote|terms?|quotation|rate|and|only)\b|^(?:价|报价|条款)/i.test(named.text)
-    ? shorten(raw, named, /\b(?:delivery|shipment|before|by|please|port\s+of\s+discharge|ship\s+to|dest(?:ination)?)\b|交货|交期|出货|请/i)
+    ? shorten(raw, named, /\b(?:delivery|shipment|before|by|please|port\s+of\s+discharge|ship\s+to|dest(?:ination)?|to)\b|交货|交期|出货|请/i)
     : null;
-  const port = place || capture(raw, explicitLoading, 1) || capture(raw, explicitDestination, 1);
+  const port = place || capture(raw, explicitLoading, 1) || destPlace(raw);
   const deadline = capture(raw, new RegExp(
     String.raw`(?:\b(?:delivery|deliver(?:ed)?|ship(?:ment)?|lead\s+time)\s*(?:date\s*)?(?:[:：]\s*|(?:is\s+)?(?:on\s+or\s+before|before|by|within|on)\s+)\s*${date}|(?:\d{4}年\s*)?\d{1,2}\s*月\s*(?:\d{1,2}\s*(?:日|号)|底|初|中旬)\s*(?:之前|以前|前|左右)?\s*(?:交货|出货|发货|到货)?|(?:交期|交货|出货|发货|到货)\s*[:：为]?\s*\d+\s*(?:个\s*)?(?:工作日|天|周|月)\s*(?:内|左右)?)`, 'i',
   ));
@@ -170,7 +183,7 @@ function makeInquiry(rawText: string, id: string, fields: InquiryFields): Inquir
   const missing: MissingField[] = fieldNames
     .filter((field) => fields[field] === null)
     .map((field) => ({ field, ...missingFields[field] }));
-  if (fields.incoterm?.value === 'FOB' && fields.port && !explicitDestination.test(rawText)) {
+  if (fields.incoterm?.value === 'FOB' && fields.port && !destPlace(rawText)) {
     missing.push({ field: 'port', label: '目的港或目的国', why: 'FOB 后写的是装运港', suggestedQuestion: 'What is the destination port or country?' });
   }
   if (fields.payment && !balancePattern.test(rawText)) missing.push({ field: 'balance', ...missingFields.balance });
