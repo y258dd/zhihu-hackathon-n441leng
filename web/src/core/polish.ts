@@ -1,10 +1,10 @@
 /**
- * 回复草稿的模型润色。
- *
+ * 回复草稿的模型润色�? *
  * 原则：草稿里的金额、数量、术语、承诺全部来自计算引擎和规则库，
  * 模型只能改语气和连接，不能动数字。润色结果回来先做数字校验，
- * 校验不过就整段丢弃，保留模板版。
- */
+ * 校验不过就整段丢弃，保留模板版�? */
+import { apiUrl } from "./apiBase.ts";
+
 export const POLISH_PROMPT = `You rewrite business reply drafts for a Hong Kong trading company.
 You will receive JSON with "en" (English draft) and "zh" (Chinese draft).
 Rewrite both to sound natural, professional and warm, but obey these rules strictly:
@@ -19,13 +19,13 @@ Rewrite both to sound natural, professional and warm, but obey these rules stric
 
 Return one JSON object: {"en": "...", "zh": "..."}. No markdown fences, no commentary.`;
 
-/** 把文本里的数字抽出来（千分位归一，排序后用于多集比较）。 */
+/** 把文本里的数字抽出来（千分位归一，排序后用于多集比较）�?*/
 export function numberTokens(text: string): string[] {
   const normalized = text.replace(/(\d),(\d{3})/g, "$1$2");
   return (normalized.match(/\d+(?:\.\d+)?/g) ?? []).sort();
 }
 
-/** 润色前后数字集合必须完全一致：不能多、不能少、不能改写法。 */
+/** 润色前后数字集合必须完全一致：不能多、不能少、不能改写法�?*/
 export function numbersPreserved(before: string, after: string): boolean {
   const a = numberTokens(before);
   const b = numberTokens(after);
@@ -38,7 +38,7 @@ export interface PolishedDraft {
 }
 
 export async function polishDraft(zh: string, en: string): Promise<PolishedDraft> {
-  const response = await fetch("/api/polish", {
+  const response = await fetch(apiUrl("/api/polish"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ prompt: POLISH_PROMPT, zh, en }),

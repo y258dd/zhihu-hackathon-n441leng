@@ -5,6 +5,25 @@ export function configured() {
   return Boolean(process.env.MODEL_API_KEY && process.env.MODEL_BASE_URL);
 }
 
+/** 静态托管的演示站（知乎 AI Works 预览域）跨域调本函数时放行。 */
+const ALLOWED_ORIGIN = /^https:\/\/[\w-]+\.(preview\.)?aiworks\.site$/;
+
+export function cors(req, res) {
+  const origin = req.headers?.origin;
+  if (typeof origin === "string" && ALLOWED_ORIGIN.test(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Access-Control-Max-Age", "600");
+  }
+}
+
+export function preflight(req, res) {
+  cors(req, res);
+  res.status(204).end();
+}
+
 export function stripFence(text) {
   return String(text)
     .trim()
@@ -42,7 +61,8 @@ export async function chat(messages, { timeoutMs = 15_000, jsonMode = true } = {
   }
 }
 
-export function send(res, status, payload) {
+export function send(req, res, status, payload) {
+  cors(req, res);
   res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
   res.end(JSON.stringify(payload));
 }

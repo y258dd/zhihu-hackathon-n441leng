@@ -1,8 +1,12 @@
-import { stripFence, chat, send } from "./_chat.js";
+import { stripFence, chat, preflight, send } from "./_chat.js";
 
 export default async function handler(req, res) {
+  if (req.method === "OPTIONS") {
+    preflight(req, res);
+    return;
+  }
   if (req.method !== "POST") {
-    send(res, 405, { error: "method not allowed" });
+    send(req, res, 405, { error: "method not allowed" });
     return;
   }
   const body = req.body && typeof req.body === "object" ? req.body : {};
@@ -10,7 +14,7 @@ export default async function handler(req, res) {
   const prompt = typeof body.prompt === "string" ? body.prompt : "";
   const schema = body.schema && typeof body.schema === "object" ? body.schema : null;
   if (!raw || !prompt) {
-    send(res, 400, { error: "缺少 raw 或 prompt" });
+    send(req, res, 400, { error: "缺少 raw 或 prompt" });
     return;
   }
   try {
@@ -27,8 +31,8 @@ export default async function handler(req, res) {
     } catch {
       payload = JSON.parse(content);
     }
-    send(res, 200, payload);
+    send(req, res, 200, payload);
   } catch (error) {
-    send(res, 502, { error: error instanceof Error ? error.message : "抽取失败" });
+    send(req, res, 502, { error: error instanceof Error ? error.message : "抽取失败" });
   }
 }
